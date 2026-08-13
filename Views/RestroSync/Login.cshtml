@@ -1,0 +1,87 @@
+@{
+    ViewData["Title"] = "Login";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - RestroSync</title>
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body class="bg-slate-100 font-sans antialiased">
+    <div class="flex min-h-dvh items-center justify-center p-4 sm:p-6">
+        <div class="grid w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl md:grid-cols-2">
+
+            <!-- Brand panel: hidden on mobile, shown on md+ screens -->
+            <div class="hidden bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 p-10 text-white md:flex md:flex-col md:justify-between">
+                <div>
+                    <h1 class="text-3xl font-extrabold tracking-tight">RestroSync</h1>
+                    <p class="mt-3 text-sm leading-relaxed text-indigo-100">
+                        Streamline your restaurant operations — orders, tables, and staff, all in one place.
+                    </p>
+                </div>
+                <p class="text-xs text-indigo-200">&copy; 2026 RestroSync</p>
+            </div>
+
+            <!-- Form panel -->
+            <div class="p-8 sm:p-10">
+
+                <!-- Brand (mobile only) -->
+                <div class="mb-8 md:hidden">
+                    <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">RestroSync</h1>
+                    <p class="mt-1 text-sm text-slate-500">Sign in to your account</p>
+                </div>
+
+                <!-- Heading (desktop) -->
+                <div class="hidden md:block">
+                    <h2 class="text-2xl font-bold text-slate-900">Welcome back</h2>
+                    <p class="mt-1 text-sm text-slate-500">Sign in to your account to continue</p>
+                </div>
+
+                <form class="mt-8 space-y-5" asp-action="Login" method="post">
+                    <!-- Email -->
+                    <div>
+                        <label for="Email" class="mb-1.5 block text-sm font-medium text-slate-700">Email address</label>
+                        <input id="Email" name="Email" type="email" required autocomplete="email"
+                               placeholder="you@example.com"
+                               class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+                    </div>
+
+                    <!-- Password -->
+                    <div>
+                        <div class="mb-1.5 flex items-center justify-between">
+                            <label for="Password" class="block text-sm font-medium text-slate-700">Password</label>
+                            <a href="#" class="text-xs font-medium text-indigo-600 hover:text-indigo-500">Forgot password?</a>
+                        </div>
+                        <input id="Password" name="Password" type="password" required autocomplete="current-password"
+                               placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
+                               class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+                    </div>
+
+                    <!-- Remember me -->
+                    <div class="flex items-center justify-between">
+                        <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
+                            <input type="checkbox" name="RememberMe"
+                                   class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            Remember me
+                        </label>
+                    </div>
+
+                    <!-- Submit -->
+                    <button type="submit"
+                            class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2">
+                        Sign in
+                    </button>
+                </form>
+
+                <p class="mt-6 text-center text-sm text-slate-500">
+                    Don't have an account?
+                    <a href="#" class="font-semibold text-indigo-600 hover:text-indigo-500">Contact admin</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
