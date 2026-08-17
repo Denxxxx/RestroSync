@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - RestroSync</title>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bg-[#f6f7f5] font-sans text-slate-800 antialiased dark:bg-slate-900 dark:text-slate-100" data-sidebar="closed">
+
+    <!-- Off-canvas backdrop (mobile only) -->
+    <div id="sidebar-backdrop"
+         class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-sm lg:hidden"
+         aria-hidden="true"></div>
+
+    @await Html.PartialAsync("_AdminSidebar")
+
+    <div id="app-content" class="min-h-dvh lg:pl-72">
+        @await Html.PartialAsync("_AdminNavbar")
+
+        <main class="p-4 sm:p-6 lg:p-8">
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/js/admin-layout.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

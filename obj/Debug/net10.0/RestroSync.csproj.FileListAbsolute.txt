@@ -96,4 +96,7 @@ C:\Users\User\RestroSync\obj\Debug\net10.0\RestroSync.genruntimeconfig.cache
 C:\Users\User\RestroSync\obj\Debug\net10.0\ref\RestroSync.dll
 C:\Users\User\RestroSync\bin\Debug\net10.0\package-lock.json
 C:\Users\User\RestroSync\bin\Debug\net10.0\package.json
-C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-0v2uxxzv0t-0v2uxxzv0t.gz
+C:\Users\User\RestroSync\obj\Debug\net10.0\RestroSync.sourcelink.json
+C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\3vtkbmjbpc-{0}-1wqd2v7897-1wqd2v7897.gz
+C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\wd9cw45fsq-{0}-455ht3tilm-455ht3tilm.gz
+C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-fek7pf8t2y-fek7pf8t2y.gz

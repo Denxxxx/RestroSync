@@ -1,0 +1,405 @@
+@{
+    ViewData["Title"] = "Manage Users & Roles";
+    Layout = "_AdminLayout";
+    ViewData["ActiveMenu"] = "Users";
+
+    // Roles shown as columns in the permissions matrix.
+    var roleColumns = new[] { "Admin", "Manager", "Cashier", "Waiter", "Kitchen", "Inventory" };
+
+    // (permission label, enabled per role in the same order as roleColumns)
+    var permissionRows = new (string Label, bool[] Roles)[]
+    {
+        ("Dashboard",             new[] { true,  true,  true,  true,  true,  true }),
+        ("Manage menu",           new[] { true,  true,  false, true,  true,  false }),
+        ("Manage inventory",      new[] { true,  true,  false, false, false, true }),
+        ("Manage suppliers",      new[] { true,  true,  false, false, false, true }),
+        ("Manage purchasing",     new[] { true,  true,  false, false, false, false }),
+        ("View sales",            new[] { true,  true,  true,  true,  true,  true }),
+        ("Manage promotions",     new[] { true,  true,  false, true,  false, false }),
+        ("View reports",          new[] { true,  true,  true,  false, true,  true }),
+        ("Manage users & roles",  new[] { true,  false, false, false, false, false }),
+    };
+}
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage Users & Roles</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage your staff accounts, roles, and access permissions</p>
+    </div>
+    <button id="add-user-btn" type="button"
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        Add User
+    </button>
+</div>
+
+<!-- Tabs -->
+<div class="mt-8 border-b border-slate-200 dark:border-slate-800">
+    <div class="-mb-px flex gap-2" role="tablist" aria-label="User management sections">
+        <button type="button" data-tab="users" role="tab" aria-selected="true"
+                class="tab-btn inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors tab-active">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+            </svg>
+            Users
+        </button>
+        <button type="button" data-tab="roles" role="tab" aria-selected="false"
+                class="tab-btn inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors tab-inactive">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+            </svg>
+            Roles &amp; Permissions
+        </button>
+    </div>
+</div>
+
+<!-- ============ Users panel ============ -->
+<section id="panel-users" class="tab-panel mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <!-- Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                </span>
+                <input id="user-search" type="search" placeholder="Search users..."
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <p id="user-count" class="text-xs font-medium text-slate-400 dark:text-slate-500"></p>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-4 py-3 font-semibold sm:px-6">User</th>
+                        <th class="px-4 py-3 font-semibold sm:px-6">Role</th>
+                        <th class="hidden px-4 py-3 font-semibold sm:table-cell sm:px-6">Status</th>
+                        <th class="px-4 py-3 text-right font-semibold sm:px-6">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="users-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @await Html.PartialAsync("_UserRows")
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- ============ Roles & Permissions panel ============ -->
+<section id="panel-roles" class="tab-panel mt-6 hidden">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Roles &amp; Permissions</h2>
+            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Toggle which modules each role can access. Changes are saved when you click Save.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button"
+                    class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus:ring-slate-600">
+                Add Role
+            </button>
+            <button type="button"
+                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-800 dark:hover:bg-slate-600 dark:focus:ring-slate-600">
+                Save Changes
+            </button>
+        </div>
+    </div>
+
+    <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <table class="w-full min-w-[760px] text-left text-sm">
+            <thead>
+                <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                    <th class="px-4 py-3 font-semibold sm:px-6">Permission</th>
+                    @foreach (var role in roleColumns)
+                    {
+                        <th class="px-4 py-3 text-center font-semibold">@role</th>
+                    }
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var perm in permissionRows)
+                {
+                    <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-3 font-medium text-slate-700 dark:text-slate-200 sm:px-6">@perm.Label</td>
+                        @for (var c = 0; c < roleColumns.Length; c++)
+                        {
+                            var on = perm.Roles[c];
+                            <td class="px-4 py-3 text-center">
+                                <button type="button" role="switch" aria-checked="@(on ? "true" : "false")" aria-label="@perm.Label for @roleColumns[c]"
+                                        class="perm-toggle @(on ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700") relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-900/50">
+                                    <span class="@(on ? "translate-x-5" : "translate-x-0") inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform"></span>
+                                </button>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ============ Add User modal ============ -->
+<div id="add-user-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-close-modal></div>
+    <div class="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between">
+            <div>
+                <h3 class="text-lg font-semibold text-slate-900 dark:text-white">Add New User</h3>
+                <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Create a staff account and assign a role.</p>
+            </div>
+            <button type="button" data-close-modal
+                    class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+                    aria-label="Close">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form id="add-user-form" class="mt-5 space-y-4">
+            <div>
+                <label for="nu-name" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Full name</label>
+                <input id="nu-name" type="text" required placeholder="e.g. Jordan Reyes"
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <div>
+                <label for="nu-email" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Email address</label>
+                <input id="nu-email" type="email" required placeholder="e.g. jordan@restrosync.com"
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="nu-password" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
+                    <input id="nu-password" type="password" required minlength="6" placeholder="Min. 6 characters"
+                           class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                </div>
+                <div>
+                    <label for="nu-confirm" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Confirm password</label>
+                    <input id="nu-confirm" type="password" required placeholder="Re-enter password"
+                           class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                </div>
+            </div>
+            <p id="nu-pass-error" class="hidden text-xs font-medium text-rose-600 dark:text-rose-400">Passwords do not match.</p>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="nu-role" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Role</label>
+                    <select id="nu-role"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                        @foreach (var role in roleColumns)
+                        {
+                            <option value="@role">@role</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label for="nu-status" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Status</label>
+                    <select id="nu-status"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                        <option value="Active">Active</option>
+                        <option value="Suspended">Suspended</option>
+                        <option value="Pending">Pending</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button type="button" data-close-modal
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus:ring-slate-600">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+                    Add User
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            'use strict';
+
+            const $ = (sel, root = document) => root.querySelector(sel);
+            const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+            const roleBadgeStyles = {
+                Admin: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
+                Manager: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400',
+                Cashier: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400',
+                Waiter: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-400',
+                Kitchen: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400',
+                Inventory: 'bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300',
+            };
+
+            const statusBadgeStyles = {
+                Active: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
+                Suspended: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+                Pending: 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300',
+            };
+
+            const initials = (name) =>
+                name.trim().split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+
+            // ---------- Tabs ----------
+            const tabBtns = $$('.tab-btn');
+            const panels = $$('.tab-panel');
+            const activeTabClass = 'tab-active';
+            const inactiveTabClass = 'tab-inactive';
+
+            const tabActive =
+                'border-emerald-600 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400';
+            const tabInactive =
+                'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200';
+
+            const activateTab = (target) => {
+                tabBtns.forEach((btn) => {
+                    const isActive = btn.dataset.tab === target;
+                    btn.classList.toggle(activeTabClass, isActive);
+                    btn.classList.toggle(inactiveTabClass, !isActive);
+                    tabActive.split(' ').forEach((cls) => btn.classList.toggle(cls, isActive));
+                    tabInactive.split(' ').forEach((cls) => btn.classList.toggle(cls, !isActive));
+                    btn.setAttribute('aria-selected', String(isActive));
+                });
+                panels.forEach((panel) => panel.classList.toggle('hidden', panel.id !== 'panel-' + target));
+            };
+
+            tabBtns.forEach((btn) =>
+                btn.addEventListener('click', () => activateTab(btn.dataset.tab)));
+
+            // ---------- Users search ----------
+            const tbody = $('#users-tbody');
+            const search = $('#user-search');
+            const countLabel = $('#user-count');
+
+            const refreshCount = () => {
+                const rows = $$('tr[data-name]', tbody).filter((row) => !row.classList.contains('hidden'));
+                if (countLabel) countLabel.textContent = rows.length + ' user' + (rows.length === 1 ? '' : 's');
+            };
+
+            if (search) {
+                search.addEventListener('input', () => {
+                    const q = search.value.trim().toLowerCase();
+                    $$('tr[data-name]', tbody).forEach((row) => {
+                        const haystack = (row.dataset.name + ' ' + row.dataset.email).toLowerCase();
+                        row.classList.toggle('hidden', !haystack.includes(q));
+                    });
+                    refreshCount();
+                });
+            }
+
+            // ---------- Permission toggles ----------
+            $$('.perm-toggle').forEach((btn) =>
+                btn.addEventListener('click', () => {
+                    const on = btn.getAttribute('aria-checked') !== 'true';
+                    btn.setAttribute('aria-checked', String(on));
+                    btn.classList.toggle('bg-emerald-500', on);
+                    btn.classList.toggle('bg-slate-300', !on);
+                    btn.classList.toggle('dark:bg-slate-700', !on);
+                    btn.querySelector('span').classList.toggle('translate-x-5', on);
+                    btn.querySelector('span').classList.toggle('translate-x-0', !on);
+                }));
+
+            // ---------- Add User modal ----------
+            const modal = $('#add-user-modal');
+            const openModal = () => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                modal.setAttribute('aria-hidden', 'false');
+                $('#nu-pass-error')?.classList.add('hidden');
+                $('#nu-name').focus();
+            };
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                modal.setAttribute('aria-hidden', 'true');
+            };
+
+            $('#add-user-btn')?.addEventListener('click', openModal);
+            $$('[data-close-modal]').forEach((el) => el.addEventListener('click', closeModal));
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+            });
+
+            $('#add-user-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = $('#nu-name').value.trim();
+                const email = $('#nu-email').value.trim();
+                const role = $('#nu-role').value;
+                const status = $('#nu-status').value;
+                const password = $('#nu-password').value;
+                const confirmPassword = $('#nu-confirm').value;
+                const passError = $('#nu-pass-error');
+
+                if (!name || !email || !password || !confirmPassword) return;
+
+                if (password !== confirmPassword) {
+                    passError?.classList.remove('hidden');
+                    $('#nu-password')?.focus();
+                    return;
+                }
+                passError?.classList.add('hidden');
+
+                const roleBadge = roleBadgeStyles[role] || roleBadgeStyles.Manager;
+                const statusBadge = statusBadgeStyles[status] || statusBadgeStyles.Active;
+
+                const row = document.createElement('tr');
+                row.dataset.name = name;
+                row.dataset.email = email;
+                row.innerHTML =
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <div class="flex items-center gap-3">' +
+                    '    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-xs font-bold text-white">' + initials(name) + '</span>' +
+                    '    <div class="min-w-0">' +
+                    '      <p class="truncate font-semibold text-slate-800 dark:text-slate-100">' + name + '</p>' +
+                    '      <p class="truncate text-xs text-slate-400 dark:text-slate-500">' + email + '</p>' +
+                    '    </div>' +
+                    '  </div>' +
+                    '</td>' +
+                    '<td class="px-4 py-3 sm:px-6"><span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + roleBadge + '">' + role + '</span></td>' +
+                    '<td class="hidden px-4 py-3 sm:table-cell sm:px-6"><span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ' + statusBadge + '">' +
+                    '  <span class="h-1.5 w-1.5 rounded-full bg-current"></span>' + status +
+                    '</span></td>' +
+                    '<td class="px-4 py-3 text-right sm:px-6">' +
+                    '  <div class="flex items-center justify-end gap-1">' +
+                    '    <button type="button" data-edit-user class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>' +
+                    '    </button>' +
+                    '    <button type="button" data-delete-user class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>' +
+                    '    </button>' +
+                    '  </div>' +
+                    '</td>';
+
+                tbody.prepend(row);
+                bindRowActions(row);
+                refreshCount();
+                e.currentTarget.reset();
+                closeModal();
+            });
+
+            // ---------- Row actions (edit / delete) ----------
+            function bindRowActions(row) {
+                row.querySelector('[data-delete-user]')?.addEventListener('click', () => {
+                    if (confirm('Delete this user?')) {
+                        row.remove();
+                        refreshCount();
+                    }
+                });
+                row.querySelector('[data-edit-user]')?.addEventListener('click', () => {
+                    alert('Editing "' + row.dataset.name + '" is not wired up yet (frontend only).');
+                });
+            }
+
+            $$('tr[data-name]', tbody).forEach(bindRowActions);
+            refreshCount();
+        })();
+    </script>
+}
