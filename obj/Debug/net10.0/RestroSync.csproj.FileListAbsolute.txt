@@ -18,9 +18,7 @@ C:\Users\User\RestroSync\obj\Debug\net10.0\RestroSync.RazorAssemblyInfo.cs
 C:\Users\User\RestroSync\obj\Debug\net10.0\rjimswa.dswa.cache.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\rjsmrazor.dswa.cache.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\rjsmcshtml.dswa.cache.json
-C:\Users\User\RestroSync\obj\Debug\net10.0\scopedcss\Views\Shared\_Layout.cshtml.rz.scp.css
 C:\Users\User\RestroSync\obj\Debug\net10.0\scopedcss\bundle\RestroSync.styles.css
-C:\Users\User\RestroSync\obj\Debug\net10.0\scopedcss\projectbundle\RestroSync.bundle.scp.css
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\tjpojzsy4d-{0}-61n19gt1b8-61n19gt1b8.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\eds7opt0fk-{0}-xtxxf3hu2r-xtxxf3hu2r.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\f8a8gr6qx7-{0}-bqjiyaj88i-bqjiyaj88i.gz
@@ -82,8 +80,6 @@ C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\t3shoqd68w-{0}-2z0ns9nrw6-
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\zk0txcqzjz-{0}-muycvpuwrr-muycvpuwrr.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\tx5v1dl9mf-{0}-87fc7y1x7t-87fc7y1x7t.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\1652tp8548-{0}-mlv21k5csn-mlv21k5csn.gz
-C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\4ip587ux8l-{0}-wlgz6khss8-wlgz6khss8.gz
-C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\bzufb5zqly-{0}-wlgz6khss8-wlgz6khss8.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\staticwebassets.build.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\staticwebassets.build.json.cache
 C:\Users\User\RestroSync\obj\Debug\net10.0\staticwebassets.development.json
@@ -99,4 +95,4 @@ C:\Users\User\RestroSync\bin\Debug\net10.0\package.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\RestroSync.sourcelink.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\3vtkbmjbpc-{0}-1wqd2v7897-1wqd2v7897.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\wd9cw45fsq-{0}-455ht3tilm-455ht3tilm.gz
-C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-fek7pf8t2y-fek7pf8t2y.gz
+C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-07tcur9pqm-07tcur9pqm.gz

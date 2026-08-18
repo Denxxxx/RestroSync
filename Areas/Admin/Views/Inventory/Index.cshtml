@@ -1,0 +1,469 @@
+@{
+    ViewData["Title"] = "Manage Inventory";
+    ViewData["ActiveMenu"] = "Inventory";
+
+    var today = DateTime.Today;
+
+    // Static inventory aligned to the menu. Each item shows stock vs reorder level,
+    // an expiration date, and which menu items consume it.
+    var inventory = new (string Name, string Category, string Unit, int Stock, int ReorderLevel, DateTime? Expiration, string[] UsedIn)[]
+    {
+        ("Pizza Dough", "Bakery", "pc", 24, 10, today.AddDays(2), new[] { "Margherita Pizza", "Pepperoni Pizza", "Margherita Calzone" }),
+        ("Mozzarella", "Dairy", "g", 3200, 1000, today.AddDays(7), new[] { "Margherita Pizza", "Pepperoni Pizza", "Margherita Calzone" }),
+        ("Tomato Sauce", "Dry Goods", "ml", 1200, 500, today.AddDays(80), new[] { "Margherita Pizza", "Margherita Calzone" }),
+        ("Pepperoni", "Meat", "g", 500, 300, today.AddDays(3), new[] { "Pepperoni Pizza" }),
+        ("Romaine Lettuce", "Produce", "g", 800, 400, today.AddDays(1), new[] { "Caesar Salad" }),
+        ("Caesar Dressing", "Condiments", "ml", 300, 150, today.AddDays(18), new[] { "Caesar Salad" }),
+        ("Parmesan", "Dairy", "g", 150, 200, today.AddDays(14), new[] { "Caesar Salad", "Spaghetti Carbonara" }),
+        ("Grilled Chicken", "Meat", "g", 0, 500, today.AddDays(-2), new[] { "Caesar Salad" }),
+        ("Spaghetti", "Dry Goods", "g", 5000, 2000, today.AddDays(170), new[] { "Spaghetti Carbonara" }),
+        ("Egg Yolk", "Dairy", "pc", 60, 30, today.AddDays(4), new[] { "Spaghetti Carbonara" }),
+        ("Pancetta", "Meat", "g", 250, 100, today.AddDays(5), new[] { "Spaghetti Carbonara" }),
+        ("Beef Patty", "Meat", "pc", 40, 20, today.AddDays(6), new[] { "Beef Burger" }),
+        ("Burger Bun", "Bakery", "pc", 35, 25, today.AddDays(1), new[] { "Beef Burger" }),
+        ("Cheddar", "Dairy", "g", 400, 150, today.AddDays(10), new[] { "Beef Burger" }),
+        ("Tomato", "Produce", "pc", 0, 30, today.AddDays(-1), new[] { "Beef Burger" }),
+        ("Espresso", "Beverage", "ml", 1500, 800, today.AddDays(28), new[] { "Iced Latte" }),
+        ("Milk", "Dairy", "ml", 8000, 4000, today.AddDays(2), new[] { "Iced Latte" }),
+        ("Ice", "Beverage", "g", 5000, 2000, null, new[] { "Iced Latte" }),
+        ("Chocolate Sponge", "Bakery", "pc", 12, 8, today.AddDays(1), new[] { "Chocolate Cake" }),
+        ("Chocolate Glaze", "Dry Goods", "ml", 120, 60, today.AddDays(44), new[] { "Chocolate Cake" }),
+    };
+
+    var total = inventory.Length;
+    var outOfStockCount = inventory.Count(i => i.Stock == 0);
+    var reorderCount = inventory.Count(i => i.Stock > 0 && i.Stock <= i.ReorderLevel);
+    var expiryAlertCount = inventory.Count(i => i.Expiration.HasValue && i.Expiration.Value <= today.AddDays(3));
+    var inStockCount = inventory.Count(i => i.Stock > i.ReorderLevel);
+}
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage Inventory</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Track stock levels, reorder points, and expiration dates linked to your menu</p>
+    </div>
+    <button id="add-item-btn" type="button"
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        Add Item
+    </button>
+</div>
+
+<!-- Stats -->
+<div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total items</p>
+        <p id="stat-total" class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@total</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">In stock</p>
+        <p id="stat-instock" class="mt-3 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">@inStockCount</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Needs reorder</p>
+        <p id="stat-reorder" class="mt-3 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">@(outOfStockCount + reorderCount)</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Expiring / expired</p>
+        <p id="stat-expiry" class="mt-3 text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">@expiryAlertCount</p>
+    </div>
+</div>
+
+<!-- Inventory table -->
+<div class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <!-- Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                </span>
+                <input id="inv-search" type="search" placeholder="Search inventory..."
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <select id="category-filter"
+                    class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                <option value="all">All categories</option>
+            </select>
+        </div>
+        <p id="inv-count" class="text-xs font-medium text-slate-400 dark:text-slate-500"></p>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[960px] text-left text-sm">
+            <thead>
+                <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                    <th class="px-4 py-3 font-semibold sm:px-6">Item</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Stock</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Expiration</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Used in menu</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Status</th>
+                    <th class="px-4 py-3 text-right font-semibold sm:px-6">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="inv-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var item in inventory)
+                {
+                    var outOfStock = item.Stock == 0;
+                    var expired = item.Expiration.HasValue && item.Expiration.Value < today;
+                    var reorder = item.Stock > 0 && item.Stock <= item.ReorderLevel;
+                    var expiring = item.Expiration.HasValue && !expired && item.Expiration.Value <= today.AddDays(3);
+
+                    var statusLabel = "In stock";
+                    var statusClass = "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400";
+                    if (outOfStock) { statusLabel = "Out of stock"; statusClass = "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"; }
+                    else if (expired) { statusLabel = "Expired"; statusClass = "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"; }
+                    else if (reorder) { statusLabel = "Reorder"; statusClass = "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"; }
+                    else if (expiring) { statusLabel = "Expiring soon"; statusClass = "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"; }
+
+                    var pct = item.ReorderLevel > 0 ? Math.Min(100, Math.Max(0, (int)((double)item.Stock / item.ReorderLevel * 100))) : 100;
+                    var barClass = outOfStock ? "bg-rose-500" : (reorder ? "bg-amber-500" : "bg-emerald-500");
+                    var expText = item.Expiration.HasValue ? item.Expiration.Value.ToString("MMM d, yyyy") : "No expiry";
+
+                    <tr data-name="@item.Name" data-category="@item.Category" data-stock="@item.Stock" data-reorder="@item.ReorderLevel"
+                        data-expired="@(expired ? "true" : "false")" data-expiring="@(expiring ? "true" : "false")"
+                        class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-3 sm:px-6">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-800 dark:text-slate-100">@item.Name</p>
+                                <p class="mt-0.5">
+                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-500/15 dark:text-slate-300">@item.Category</span>
+                                </p>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <p class="font-semibold text-slate-900 dark:text-white">@item.Stock.ToString("N0") @item.Unit</p>
+                            <div class="mt-1.5 h-1.5 w-full max-w-[140px] rounded-full bg-slate-100 dark:bg-slate-700">
+                                <div class="h-full rounded-full @barClass" style="width:@(pct)%"></div>
+                            </div>
+                            <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Reorder at @item.ReorderLevel.ToString("N0") @item.Unit</p>
+                        </td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <p class="text-slate-700 dark:text-slate-200">@expText</p>
+                            @if (expired)
+                            {
+                                <span class="mt-0.5 inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-400">Expired</span>
+                            }
+                            else if (expiring)
+                            {
+                                <span class="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">Expiring soon</span>
+                            }
+                        </td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <div class="flex max-w-[240px] flex-wrap gap-1.5">
+                                @if (item.UsedIn.Length == 0)
+                                {
+                                    <span class="text-xs text-slate-400 dark:text-slate-500">Not linked to any menu item</span>
+                                }
+                                else
+                                {
+                                    @foreach (var menuName in item.UsedIn)
+                                    {
+                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">@menuName</span>
+                                    }
+                                }
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <span class="inv-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@statusLabel</span>
+                        </td>
+                        <td class="px-4 py-3 text-right sm:px-6">
+                            <div class="flex items-center justify-end gap-1">
+                                <button type="button" data-edit-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>
+                                </button>
+                                <button type="button" data-delete-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Item modal -->
+<div id="add-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-close-item-modal></div>
+    <div class="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between">
+            <div>
+                <h3 class="text-lg font-semibold text-slate-900 dark:text-white">Add Inventory Item</h3>
+                <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Add a stock item with its reorder level and expiration.</p>
+            </div>
+            <button type="button" data-close-item-modal
+                    class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+                    aria-label="Close">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form id="add-item-form" class="mt-5 space-y-4">
+            <div>
+                <label for="ni-name" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Item name</label>
+                <input id="ni-name" type="text" required placeholder="e.g. Olive Oil"
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="ni-category" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Category</label>
+                    <select id="ni-category"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50"></select>
+                </div>
+                <div>
+                    <label for="ni-unit" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Unit</label>
+                    <select id="ni-unit"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                        <option value="g">grams (g)</option>
+                        <option value="ml">milliliters (ml)</option>
+                        <option value="pc">pieces (pc)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="ni-stock" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Current stock</label>
+                    <input id="ni-stock" type="number" min="0" required placeholder="0"
+                           class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                </div>
+                <div>
+                    <label for="ni-reorder" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Reorder level</label>
+                    <input id="ni-reorder" type="number" min="0" required placeholder="0"
+                           class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                </div>
+            </div>
+            <div>
+                <label for="ni-expiration" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Expiration date (optional)</label>
+                <input id="ni-expiration" type="date"
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button type="button" data-close-item-modal
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus:ring-slate-600">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+                    Add Item
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            'use strict';
+
+            const $ = (sel, root = document) => root.querySelector(sel);
+            const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+            const statusStyles = {
+                'In stock': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
+                Reorder: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+                'Out of stock': 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
+                Expired: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
+                'Expiring soon': 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+            };
+
+            const tbody = $('#inv-tbody');
+            const search = $('#inv-search');
+            const categoryFilter = $('#category-filter');
+            const countLabel = $('#inv-count');
+            const statTotal = $('#stat-total');
+            const statInStock = $('#stat-instock');
+            const statReorder = $('#stat-reorder');
+            const statExpiry = $('#stat-expiry');
+
+            // Populate category filter + modal select from existing rows.
+            const categories = [];
+            $$('tr[data-category]', tbody).forEach((row) => {
+                if (!categories.includes(row.dataset.category)) categories.push(row.dataset.category);
+            });
+            categories.sort().forEach((c) => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                categoryFilter.appendChild(opt);
+                const opt2 = document.createElement('option');
+                opt2.value = c;
+                opt2.textContent = c;
+                $('#ni-category').appendChild(opt2);
+            });
+
+            const statusFor = (row) => {
+                const stock = parseInt(row.dataset.stock, 10);
+                const reorder = parseInt(row.dataset.reorder, 10);
+                if (stock === 0) return 'Out of stock';
+                if (row.dataset.expired === 'true') return 'Expired';
+                if (stock <= reorder) return 'Reorder';
+                if (row.dataset.expiring === 'true') return 'Expiring soon';
+                return 'In stock';
+            };
+
+            const recomputeStats = () => {
+                const rows = $$('#inv-tbody tr[data-name]');
+                let inStock = 0, reorder = 0, expiry = 0;
+                rows.forEach((row) => {
+                    const stock = parseInt(row.dataset.stock, 10);
+                    const reorderLevel = parseInt(row.dataset.reorder, 10);
+                    if (stock > reorderLevel) inStock++;
+                    if (stock === 0 || (stock > 0 && stock <= reorderLevel)) reorder++;
+                    if (row.dataset.expired === 'true' || row.dataset.expiring === 'true') expiry++;
+                });
+                statTotal.textContent = rows.length;
+                statInStock.textContent = inStock;
+                statReorder.textContent = reorder;
+                statExpiry.textContent = expiry;
+            };
+
+            const refreshCount = () => {
+                const visible = $$('tr[data-name]', tbody).filter((r) => !r.classList.contains('hidden'));
+                countLabel.textContent = visible.length + ' item' + (visible.length === 1 ? '' : 's');
+            };
+
+            const applyFilters = () => {
+                const q = search.value.trim().toLowerCase();
+                const cat = categoryFilter.value;
+                $$('tr[data-name]', tbody).forEach((row) => {
+                    const matchesSearch = (row.dataset.name + ' ' + row.dataset.category).toLowerCase().includes(q);
+                    const matchesCat = cat === 'all' || row.dataset.category === cat;
+                    row.classList.toggle('hidden', !(matchesSearch && matchesCat));
+                });
+                refreshCount();
+            };
+
+            search.addEventListener('input', applyFilters);
+            categoryFilter.addEventListener('change', applyFilters);
+
+            // Row actions
+            function bindRowActions(row) {
+                row.querySelector('[data-delete-item]')?.addEventListener('click', () => {
+                    if (confirm('Delete this inventory item?')) {
+                        row.remove();
+                        recomputeStats();
+                        refreshCount();
+                    }
+                });
+                row.querySelector('[data-edit-item]')?.addEventListener('click', () => {
+                    alert('Editing "' + row.dataset.name + '" is not wired up yet (frontend only).');
+                });
+            }
+            $$('tr[data-name]', tbody).forEach(bindRowActions);
+
+            // Add Item modal
+            const modal = $('#add-item-modal');
+            const openModal = () => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                modal.setAttribute('aria-hidden', 'false');
+                $('#ni-name').focus();
+            };
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                modal.setAttribute('aria-hidden', 'true');
+            };
+            $('#add-item-btn')?.addEventListener('click', openModal);
+            $$('[data-close-item-modal]').forEach((el) => el.addEventListener('click', closeModal));
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+            });
+
+            const formatDate = (d) =>
+                d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+            $('#add-item-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = $('#ni-name').value.trim();
+                const category = $('#ni-category').value;
+                const unit = $('#ni-unit').value;
+                const stock = parseInt($('#ni-stock').value, 10) || 0;
+                const reorder = parseInt($('#ni-reorder').value, 10) || 0;
+                const expValue = $('#ni-expiration').value;
+                if (!name) return;
+
+                // Compute expiration state.
+                let expText = 'No expiry';
+                let expired = false, expiring = false;
+                if (expValue) {
+                    const d = new Date(expValue + 'T00:00:00');
+                    const now = new Date(); now.setHours(0, 0, 0, 0);
+                    const diffDays = Math.round((d - now) / 86400000);
+                    expText = formatDate(d);
+                    if (diffDays < 0) expired = true;
+                    else if (diffDays <= 3) expiring = true;
+                }
+
+                const status = statusFor({ dataset: { stock: String(stock), reorder: String(reorder), expired: String(expired), expiring: String(expiring) } });
+
+                const pct = reorder > 0 ? Math.min(100, Math.max(0, Math.round((stock / reorder) * 100))) : 100;
+                const barClass = stock === 0 ? 'bg-rose-500' : (stock <= reorder ? 'bg-amber-500' : 'bg-emerald-500');
+
+                const row = document.createElement('tr');
+                row.dataset.name = name;
+                row.dataset.category = category;
+                row.dataset.stock = String(stock);
+                row.dataset.reorder = String(reorder);
+                row.dataset.expired = String(expired);
+                row.dataset.expiring = String(expiring);
+                row.className = 'transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40';
+                row.innerHTML =
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <div class="min-w-0">' +
+                    '    <p class="font-semibold text-slate-800 dark:text-slate-100">' + name + '</p>' +
+                    '    <p class="mt-0.5"><span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-500/15 dark:text-slate-300">' + category + '</span></p>' +
+                    '  </div>' +
+                    '</td>' +
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <p class="font-semibold text-slate-900 dark:text-white">' + stock.toLocaleString() + ' ' + unit + '</p>' +
+                    '  <div class="mt-1.5 h-1.5 w-full max-w-[140px] rounded-full bg-slate-100 dark:bg-slate-700">' +
+                    '    <div class="h-full rounded-full ' + barClass + '" style="width:' + pct + '%"></div>' +
+                    '  </div>' +
+                    '  <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Reorder at ' + reorder.toLocaleString() + ' ' + unit + '</p>' +
+                    '</td>' +
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <p class="text-slate-700 dark:text-slate-200">' + expText + '</p>' +
+                    (expired ? '<span class="mt-0.5 inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-400">Expired</span>' : '') +
+                    (expiring ? '<span class="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">Expiring soon</span>' : '') +
+                    '</td>' +
+                    '<td class="px-4 py-3 sm:px-6"><span class="text-xs text-slate-400 dark:text-slate-500">Not linked to any menu item</span></td>' +
+                    '<td class="px-4 py-3 sm:px-6"><span class="inv-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + (statusStyles[status] || statusStyles['In stock']) + '">' + status + '</span></td>' +
+                    '<td class="px-4 py-3 text-right sm:px-6">' +
+                    '  <div class="flex items-center justify-end gap-1">' +
+                    '    <button type="button" data-edit-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>' +
+                    '    </button>' +
+                    '    <button type="button" data-delete-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>' +
+                    '    </button>' +
+                    '  </div>' +
+                    '</td>';
+
+                tbody.prepend(row);
+                bindRowActions(row);
+                recomputeStats();
+                refreshCount();
+                applyFilters();
+                e.currentTarget.reset();
+                closeModal();
+            });
+
+            recomputeStats();
+            refreshCount();
+            applyFilters();
+        })();
+    </script>
+}

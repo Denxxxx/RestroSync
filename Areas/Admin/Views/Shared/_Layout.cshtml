@@ -14,10 +14,10 @@
          class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-sm lg:hidden"
          aria-hidden="true"></div>
 
-    @await Html.PartialAsync("_AdminSidebar")
+    @await Html.PartialAsync("_Sidebar")
 
     <div id="app-content" class="min-h-dvh lg:pl-72">
-        @await Html.PartialAsync("_AdminNavbar")
+        @await Html.PartialAsync("_Navbar")
 
         <main class="p-4 sm:p-6 lg:p-8">
             @RenderBody()

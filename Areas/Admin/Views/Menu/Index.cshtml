@@ -1,0 +1,471 @@
+@{
+    ViewData["Title"] = "Manage Menu";
+    ViewData["ActiveMenu"] = "Menu";
+
+    // Static menu items connected to inventory.
+    // Each ingredient records how much is DEDUCTED per serving (Required) vs current Stock.
+    var menuItems = new (string Name, string Category, decimal Price, bool Enabled, (string Ingredient, string Unit, int Required, int Stock)[] Ingredients)[]
+    {
+        ("Margherita Pizza", "Pizza", 12.50m, true, new[]
+        {
+            ("Pizza Dough", "pc", 1, 24),
+            ("Mozzarella", "g", 150, 3200),
+            ("Tomato Sauce", "ml", 100, 1200),
+        }),
+        ("Pepperoni Pizza", "Pizza", 14.00m, true, new[]
+        {
+            ("Pizza Dough", "pc", 1, 24),
+            ("Mozzarella", "g", 150, 3200),
+            ("Pepperoni", "g", 80, 500),
+        }),
+        ("Caesar Salad", "Salad", 9.50m, true, new[]
+        {
+            ("Romaine Lettuce", "g", 200, 800),
+            ("Caesar Dressing", "ml", 40, 300),
+            ("Parmesan", "g", 20, 150),
+            ("Grilled Chicken", "g", 120, 0),
+        }),
+        ("Spaghetti Carbonara", "Pasta", 13.00m, true, new[]
+        {
+            ("Spaghetti", "g", 200, 5000),
+            ("Egg Yolk", "pc", 2, 60),
+            ("Pancetta", "g", 80, 250),
+            ("Parmesan", "g", 30, 150),
+        }),
+        ("Beef Burger", "Burger", 11.00m, true, new[]
+        {
+            ("Beef Patty", "pc", 1, 40),
+            ("Burger Bun", "pc", 1, 35),
+            ("Cheddar", "g", 30, 400),
+            ("Tomato", "pc", 2, 0),
+        }),
+        ("Iced Latte", "Beverage", 4.50m, true, new[]
+        {
+            ("Espresso", "ml", 60, 1500),
+            ("Milk", "ml", 200, 8000),
+            ("Ice", "g", 100, 5000),
+        }),
+        ("Chocolate Cake", "Dessert", 6.00m, false, new[]
+        {
+            ("Chocolate Sponge", "pc", 1, 12),
+            ("Chocolate Glaze", "ml", 30, 120),
+        }),
+        ("Margherita Calzone", "Pizza", 11.50m, true, new[]
+        {
+            ("Pizza Dough", "pc", 1, 24),
+            ("Mozzarella", "g", 120, 3200),
+            ("Tomato Sauce", "ml", 80, 200),
+        }),
+    };
+
+    var total = menuItems.Length;
+    var availableCount = menuItems.Count(i => i.Enabled && i.Ingredients.All(x => x.Stock >= x.Required));
+    var lowStockCount = menuItems.Count(i => i.Ingredients.Any(x => x.Stock < x.Required));
+}
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage Menu</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage menu items and track ingredient availability against inventory</p>
+    </div>
+    <button id="add-item-btn" type="button"
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        Add Item
+    </button>
+</div>
+
+<!-- Stats -->
+<div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total menu items</p>
+        <p id="stat-total" class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@total</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Available now</p>
+        <p id="stat-available" class="mt-3 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">@availableCount</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Low / out of stock</p>
+        <p id="stat-low" class="mt-3 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">@lowStockCount</p>
+    </div>
+</div>
+
+<!-- Menu table -->
+<div class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <!-- Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                </span>
+                <input id="menu-search" type="search" placeholder="Search menu..."
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <select id="category-filter"
+                    class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                <option value="all">All categories</option>
+            </select>
+        </div>
+        <p id="menu-count" class="text-xs font-medium text-slate-400 dark:text-slate-500"></p>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[900px] text-left text-sm">
+            <thead>
+                <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                    <th class="px-4 py-3 font-semibold sm:px-6">Item</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Price</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Ingredients (inventory)</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Availability</th>
+                    <th class="px-4 py-3 text-right font-semibold sm:px-6">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="menu-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var item in menuItems)
+                {
+                    var anyOut = item.Ingredients.Any(i => i.Stock == 0);
+                    var anyLow = item.Ingredients.Any(i => i.Stock > 0 && i.Stock < i.Required);
+                    var stockState = anyOut ? "out" : (anyLow ? "low" : "ok");
+                    var price = $"${item.Price:F2}";
+
+                    var statusLabel = "Available";
+                    var statusClass = "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400";
+                    if (!item.Enabled) { statusLabel = "Hidden"; statusClass = "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300"; }
+                    else if (anyOut) { statusLabel = "Out of stock"; statusClass = "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"; }
+                    else if (anyLow) { statusLabel = "Low stock"; statusClass = "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"; }
+
+                    <tr data-name="@item.Name" data-category="@item.Category" class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-3 sm:px-6">
+                            <div class="min-w-0">
+                                <p class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
+                                    @item.Name
+                                    @if (!item.Enabled || anyOut || anyLow)
+                                    {
+                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide @statusClass">@(anyOut ? "Out" : anyLow ? "Low" : "Hidden")</span>
+                                    }
+                                </p>
+                                <p class="mt-0.5">
+                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-500/15 dark:text-slate-300">@item.Category</span>
+                                </p>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white sm:px-6">@price</td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <div class="flex max-w-md flex-wrap gap-1.5">
+                                @foreach (var ing in item.Ingredients)
+                                {
+                                    var outOfStock = ing.Stock == 0;
+                                    var low = !outOfStock && ing.Stock < ing.Required;
+                                    var chipClass = outOfStock
+                                        ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
+                                        : low
+                                            ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                                            : "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300";
+                                    <span title="Deducts @ing.Required@ing.Unit per serving · @ing.Stock@ing.Unit in stock"
+                                          class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium @chipClass">
+                                        @ing.Ingredient · @ing.Stock@ing.Unit
+                                    </span>
+                                }
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <div class="flex items-center gap-2">
+                                <button type="button" role="switch" aria-checked="@(item.Enabled ? "true" : "false")" aria-label="Toggle availability of @item.Name"
+                                        data-stock="@stockState"
+                                        class="avail-toggle @(item.Enabled ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700") relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-900/50">
+                                    <span class="@(item.Enabled ? "translate-x-5" : "translate-x-0") inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform"></span>
+                                </button>
+                                <span class="avail-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@statusLabel</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-right sm:px-6">
+                            <div class="flex items-center justify-end gap-1">
+                                <button type="button" data-edit-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>
+                                </button>
+                                <button type="button" data-delete-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Item modal -->
+<div id="add-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-close-item-modal></div>
+    <div class="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between">
+            <div>
+                <h3 class="text-lg font-semibold text-slate-900 dark:text-white">Add Menu Item</h3>
+                <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Create a new item. Ingredients are configured in inventory.</p>
+            </div>
+            <button type="button" data-close-item-modal
+                    class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+                    aria-label="Close">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form id="add-item-form" class="mt-5 space-y-4">
+            <div>
+                <label for="ni-name" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Item name</label>
+                <input id="ni-name" type="text" required placeholder="e.g. Truffle Fries"
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="ni-category" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Category</label>
+                    <select id="ni-category"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50"></select>
+                </div>
+                <div>
+                    <label for="ni-price" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Price ($)</label>
+                    <input id="ni-price" type="number" min="0" step="0.01" required placeholder="0.00"
+                           class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                </div>
+            </div>
+            <div>
+                <label for="ni-status" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Availability</label>
+                <select id="ni-status"
+                        class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                    <option value="Available">Available</option>
+                    <option value="Hidden">Hidden</option>
+                </select>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button type="button" data-close-item-modal
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus:ring-slate-600">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+                    Add Item
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            'use strict';
+
+            const $ = (sel, root = document) => root.querySelector(sel);
+            const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+            const categoryBadgeStyles = {
+                Pizza: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400',
+                Salad: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400',
+                Pasta: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-400',
+                Burger: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+                Beverage: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400',
+                Dessert: 'bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-400',
+            };
+
+            const statusStyles = {
+                Available: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
+                'Out of stock': 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
+                'Low stock': 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+                Hidden: 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300',
+            };
+
+            const tbody = $('#menu-tbody');
+            const search = $('#menu-search');
+            const categoryFilter = $('#category-filter');
+            const countLabel = $('#menu-count');
+            const statTotal = $('#stat-total');
+            const statAvailable = $('#stat-available');
+            const statLow = $('#stat-low');
+
+            // Populate the category filter from existing rows.
+            const categories = [];
+            $$('tr[data-category]', tbody).forEach((row) => {
+                if (!categories.includes(row.dataset.category)) categories.push(row.dataset.category);
+            });
+            categories.sort().forEach((c) => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                categoryFilter.appendChild(opt);
+                const opt2 = document.createElement('option');
+                opt2.value = c;
+                opt2.textContent = c;
+                $('#ni-category').appendChild(opt2);
+            });
+
+            const statusFor = (btn) => {
+                const on = btn.getAttribute('aria-checked') === 'true';
+                const stock = btn.dataset.stock;
+                if (!on) return 'Hidden';
+                if (stock === 'out') return 'Out of stock';
+                if (stock === 'low') return 'Low stock';
+                return 'Available';
+            };
+
+            const updateStatus = (btn) => {
+                const label = statusFor(btn);
+                const badge = btn.parentElement.querySelector('.avail-status');
+                if (!badge) return;
+                badge.textContent = label;
+                badge.className = 'avail-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + (statusStyles[label] || statusStyles.Hidden);
+            };
+
+            const recomputeStats = () => {
+                const rows = $$('#menu-tbody tr[data-name]');
+                let available = 0;
+                let low = 0;
+                rows.forEach((row) => {
+                    const btn = row.querySelector('.avail-toggle');
+                    const label = statusFor(btn);
+                    if (label === 'Available') available++;
+                    if (label === 'Low stock' || label === 'Out of stock') low++;
+                });
+                statTotal.textContent = rows.length;
+                statAvailable.textContent = available;
+                statLow.textContent = low;
+            };
+
+            const refreshCount = () => {
+                const visible = $$('tr[data-name]', tbody).filter((r) => !r.classList.contains('hidden'));
+                countLabel.textContent = visible.length + ' item' + (visible.length === 1 ? '' : 's');
+            };
+
+            const applyFilters = () => {
+                const q = search.value.trim().toLowerCase();
+                const cat = categoryFilter.value;
+                $$('tr[data-name]', tbody).forEach((row) => {
+                    const matchesSearch = (row.dataset.name + ' ' + row.dataset.category).toLowerCase().includes(q);
+                    const matchesCat = cat === 'all' || row.dataset.category === cat;
+                    row.classList.toggle('hidden', !(matchesSearch && matchesCat));
+                });
+                refreshCount();
+            };
+
+            search.addEventListener('input', applyFilters);
+            categoryFilter.addEventListener('change', applyFilters);
+
+            // Availability toggles
+            const bindToggle = (btn) =>
+                btn.addEventListener('click', () => {
+                    const on = btn.getAttribute('aria-checked') !== 'true';
+                    btn.setAttribute('aria-checked', String(on));
+                    btn.classList.toggle('bg-emerald-500', on);
+                    btn.classList.toggle('bg-slate-300', !on);
+                    btn.classList.toggle('dark:bg-slate-700', !on);
+                    btn.querySelector('span').classList.toggle('translate-x-5', on);
+                    btn.querySelector('span').classList.toggle('translate-x-0', !on);
+                    updateStatus(btn);
+                    recomputeStats();
+                });
+
+            $$('.avail-toggle', tbody).forEach(bindToggle);
+
+            // Row actions
+            function bindRowActions(row) {
+                row.querySelector('[data-delete-item]')?.addEventListener('click', () => {
+                    if (confirm('Delete this menu item?')) {
+                        row.remove();
+                        recomputeStats();
+                        refreshCount();
+                    }
+                });
+                row.querySelector('[data-edit-item]')?.addEventListener('click', () => {
+                    alert('Editing "' + row.dataset.name + '" is not wired up yet (frontend only).');
+                });
+            }
+            $$('tr[data-name]', tbody).forEach(bindRowActions);
+
+            // Add Item modal
+            const modal = $('#add-item-modal');
+            const openModal = () => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                modal.setAttribute('aria-hidden', 'false');
+                $('#ni-name').focus();
+            };
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                modal.setAttribute('aria-hidden', 'true');
+            };
+            $('#add-item-btn')?.addEventListener('click', openModal);
+            $$('[data-close-item-modal]').forEach((el) => el.addEventListener('click', closeModal));
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+            });
+
+            $('#add-item-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = $('#ni-name').value.trim();
+                const category = $('#ni-category').value;
+                const price = parseFloat($('#ni-price').value);
+                const available = $('#ni-status').value === 'Available';
+                if (!name || isNaN(price)) return;
+
+                const catBadge = categoryBadgeStyles[category] || 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300';
+
+                const row = document.createElement('tr');
+                row.dataset.name = name;
+                row.dataset.category = category;
+                row.className = 'transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40';
+                row.innerHTML =
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <div class="min-w-0">' +
+                    '    <p class="font-semibold text-slate-800 dark:text-slate-100">' + name + '</p>' +
+                    '    <p class="mt-0.5"><span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + catBadge + '">' + category + '</span></p>' +
+                    '  </div>' +
+                    '</td>' +
+                    '<td class="px-4 py-3 font-semibold text-slate-900 dark:text-white sm:px-6">$' + price.toFixed(2) + '</td>' +
+                    '<td class="px-4 py-3 sm:px-6"><span class="text-xs text-slate-400 dark:text-slate-500">No ingredients configured</span></td>' +
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <div class="flex items-center gap-2">' +
+                    '    <button type="button" role="switch" aria-checked="' + available + '" data-stock="ok" class="avail-toggle ' + (available ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700') + ' relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-900/50">' +
+                    '      <span class="' + (available ? 'translate-x-5' : 'translate-x-0') + ' inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform"></span>' +
+                    '    </button>' +
+                    '    <span class="avail-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + (statusStyles[available ? 'Available' : 'Hidden']) + '">' + (available ? 'Available' : 'Hidden') + '</span>' +
+                    '  </div>' +
+                    '</td>' +
+                    '<td class="px-4 py-3 text-right sm:px-6">' +
+                    '  <div class="flex items-center justify-end gap-1">' +
+                    '    <button type="button" data-edit-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>' +
+                    '    </button>' +
+                    '    <button type="button" data-delete-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>' +
+                    '    </button>' +
+                    '  </div>' +
+                    '</td>';
+
+                tbody.prepend(row);
+                bindToggle(row.querySelector('.avail-toggle'));
+                bindRowActions(row);
+                recomputeStats();
+                refreshCount();
+                applyFilters();
+                e.currentTarget.reset();
+                closeModal();
+            });
+
+            recomputeStats();
+            refreshCount();
+            applyFilters();
+        })();
+    </script>
+}

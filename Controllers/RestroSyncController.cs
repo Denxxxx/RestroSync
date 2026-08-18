@@ -9,16 +9,4 @@ public class RestroSyncController : Controller
     {
         return View();
     }
-
-    [HttpGet]
-    public IActionResult Dashboard()
-    {
-        return View();
-    }
-
-    [HttpGet]
-    public IActionResult ManageUsers()
-    {
-        return View();
-    }
 }
