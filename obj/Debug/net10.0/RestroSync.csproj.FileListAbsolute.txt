@@ -19,7 +19,6 @@ C:\Users\User\RestroSync\obj\Debug\net10.0\rjimswa.dswa.cache.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\rjsmrazor.dswa.cache.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\rjsmcshtml.dswa.cache.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\scopedcss\bundle\RestroSync.styles.css
-C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\tjpojzsy4d-{0}-61n19gt1b8-61n19gt1b8.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\eds7opt0fk-{0}-xtxxf3hu2r-xtxxf3hu2r.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\f8a8gr6qx7-{0}-bqjiyaj88i-bqjiyaj88i.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\z47pxtiuau-{0}-c2jlpeoesf-c2jlpeoesf.gz
@@ -95,4 +94,5 @@ C:\Users\User\RestroSync\bin\Debug\net10.0\package.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\RestroSync.sourcelink.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\3vtkbmjbpc-{0}-1wqd2v7897-1wqd2v7897.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\wd9cw45fsq-{0}-455ht3tilm-455ht3tilm.gz
-C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-07tcur9pqm-07tcur9pqm.gz
+C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\tjpojzsy4d-{0}-x3zbav9m2d-x3zbav9m2d.gz
+C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-hvjks9pido-hvjks9pido.gz

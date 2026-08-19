@@ -1,0 +1,455 @@
+@{
+    ViewData["Title"] = "Manage Purchasing";
+    ViewData["ActiveMenu"] = "Purchasing";
+
+    var today = DateTime.Today;
+
+    // Static purchase orders aligned to suppliers (name) and inventory items (Item/Qty/Cost).
+    var orders = new (string Number, string Supplier, DateTime Date, DateTime? Eta, string Status, (string Item, int Qty, decimal Cost)[] Items)[]
+    {
+        ("PO-1041", "Coastal Condiments", today.AddDays(-6), today.AddDays(-3), "Cancelled", new[] { ("Caesar Dressing", 100, 0.05m) }),
+        ("PO-1042", "Green Valley Farms", today.AddDays(-4), today.AddDays(1), "Received", new[] { ("Romaine Lettuce", 400, 0.02m), ("Tomato", 30, 0.45m) }),
+        ("PO-1043", "Metro Meat Co.", today.AddDays(-3), today.AddDays(2), "Pending", new[] { ("Beef Patty", 20, 1.80m), ("Grilled Chicken", 500, 0.05m) }),
+        ("PO-1044", "Fresh Daily Dairy", today.AddDays(-2), today.AddDays(3), "Pending", new[] { ("Mozzarella", 2000, 0.011m), ("Milk", 4000, 0.0018m) }),
+        ("PO-1045", "Golden Grain Distributors", today.AddDays(-1), today.AddDays(4), "Draft", new[] { ("Spaghetti", 2000, 0.002m), ("Tomato Sauce", 500, 0.012m) }),
+        ("PO-1046", "Mountain Bakery", today, today.AddDays(5), "Draft", new[] { ("Pizza Dough", 12, 1.20m) }),
+    };
+
+    // Inventory items at/below reorder level that should be restocked, aligned to the supplier.
+    var restocks = new (string Item, int Stock, int Reorder, string Supplier)[]
+    {
+        ("Grilled Chicken", 0, 500, "Metro Meat Co."),
+        ("Tomato", 0, 30, "Green Valley Farms"),
+        ("Parmesan", 150, 200, "Fresh Daily Dairy"),
+    };
+
+    var total = orders.Length;
+    var pendingCount = orders.Count(o => o.Status == "Pending");
+    var receivedCount = orders.Count(o => o.Status == "Received");
+    var draftCount = orders.Count(o => o.Status == "Draft");
+    var totalValue = orders.Sum(o => o.Items.Sum(i => i.Qty * i.Cost));
+
+    string StatusClass(string status) => status switch
+    {
+        "Received" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+        "Pending" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+        "Draft" => "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300",
+        "Cancelled" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+        _ => "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300",
+    };
+}
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage Purchasing</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage purchase orders and restock inventory from your suppliers</p>
+    </div>
+    <button id="create-po-btn" type="button"
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        Create Purchase Order
+    </button>
+</div>
+
+<!-- Stats -->
+<div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total orders</p>
+        <p id="stat-total" class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@total</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Pending</p>
+        <p id="stat-pending" class="mt-3 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">@pendingCount</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Received</p>
+        <p id="stat-received" class="mt-3 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">@receivedCount</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Order value</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@($"${totalValue:F2}")</p>
+    </div>
+</div>
+
+<!-- Restock suggestions (aligned to inventory reorder levels) -->
+<div class="mt-8">
+    <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Needs restock</h2>
+        <span class="text-xs font-medium text-slate-400 dark:text-slate-500">Based on inventory reorder levels</span>
+    </div>
+    <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        @foreach (var r in restocks)
+        {
+            var outOfStock = r.Stock == 0;
+            var badgeClass = outOfStock
+                ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
+                : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400";
+
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">@r.Item</p>
+                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badgeClass">@(outOfStock ? "Out of stock" : "Low stock")</span>
+                </div>
+                <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                    Stock <span class="font-semibold text-slate-900 dark:text-white">@r.Stock.ToString("N0")</span>
+                    / reorder at <span class="font-semibold text-slate-900 dark:text-white">@r.Reorder.ToString("N0")</span>
+                </p>
+                <div class="mt-3 flex items-center justify-between">
+                    <p class="text-xs text-slate-400 dark:text-slate-500">Supplier: <span class="font-medium text-slate-600 dark:text-slate-300">@r.Supplier</span></p>
+                    <button type="button" data-reorder-item="@r.Item"
+                            class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">
+                        Reorder
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Purchase orders table -->
+<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <!-- Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                </span>
+                <input id="po-search" type="search" placeholder="Search orders..."
+                       class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+            </div>
+            <select id="supplier-filter"
+                    class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                <option value="all">All suppliers</option>
+            </select>
+            <select id="status-filter"
+                    class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                <option value="all">All statuses</option>
+                <option value="Draft">Draft</option>
+                <option value="Pending">Pending</option>
+                <option value="Received">Received</option>
+                <option value="Cancelled">Cancelled</option>
+            </select>
+        </div>
+        <p id="po-count" class="text-xs font-medium text-slate-400 dark:text-slate-500"></p>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[860px] text-left text-sm">
+            <thead>
+                <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                    <th class="px-4 py-3 font-semibold sm:px-6">Order</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Supplier</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">ETA</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Total</th>
+                    <th class="px-4 py-3 font-semibold sm:px-6">Status</th>
+                    <th class="px-4 py-3 text-right font-semibold sm:px-6">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="po-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var order in orders)
+                {
+                    var itemCount = order.Items.Length;
+                    var amount = order.Items.Sum(i => i.Qty * i.Cost);
+                    var amountText = $"${amount:F2}";
+
+                    <tr data-number="@order.Number" data-supplier="@order.Supplier" data-status="@order.Status"
+                        class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-3 sm:px-6">
+                            <p class="font-semibold text-slate-800 dark:text-slate-100">@order.Number</p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500">Ordered @order.Date.ToString("MMM d")</p>
+                        </td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <p class="font-medium text-slate-700 dark:text-slate-200">@order.Supplier</p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500">@itemCount item@(itemCount == 1 ? "" : "s")</p>
+                        </td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <p class="text-slate-700 dark:text-slate-200">@(order.Eta.HasValue ? order.Eta.Value.ToString("MMM d") : "—")</p>
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white sm:px-6">@amountText</td>
+                        <td class="px-4 py-3 sm:px-6">
+                            <span class="po-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @StatusClass(order.Status)">@order.Status</span>
+                        </td>
+                        <td class="px-4 py-3 text-right sm:px-6">
+                            <div class="flex items-center justify-end gap-1">
+                                <button type="button" data-receive-po class="rounded-lg p-1.5 text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-500/10" title="Mark received" aria-label="Mark @order.Number as received">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                </button>
+                                <button type="button" data-edit-po class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>
+                                </button>
+                                <button type="button" data-delete-po class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Create Purchase Order modal -->
+<div id="create-po-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-close-po-modal></div>
+    <div class="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between">
+            <div>
+                <h3 class="text-lg font-semibold text-slate-900 dark:text-white">Create Purchase Order</h3>
+                <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Order inventory items from a supplier.</p>
+            </div>
+            <button type="button" data-close-po-modal
+                    class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+                    aria-label="Close">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <form id="create-po-form" class="mt-5 space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="np-supplier" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Supplier</label>
+                    <select id="np-supplier"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50"></select>
+                </div>
+                <div>
+                    <label for="np-eta" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Expected delivery</label>
+                    <input id="np-eta" type="date"
+                           class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                </div>
+            </div>
+
+            <div>
+                <p class="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">Line item</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <input id="np-item" type="text" required placeholder="Item name" autocomplete="off"
+                               class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <input id="np-qty" type="number" min="1" required placeholder="Qty"
+                                   class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                        </div>
+                        <div>
+                            <input id="np-cost" type="number" min="0" step="0.01" required placeholder="$0.00"
+                                   class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button type="button" data-close-po-modal
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus:ring-slate-600">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
+                    Create Order
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            'use strict';
+
+            const $ = (sel, root = document) => root.querySelector(sel);
+            const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+            const statusStyles = {
+                Received: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
+                Pending: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+                Draft: 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300',
+                Cancelled: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
+            };
+
+            const tbody = $('#po-tbody');
+            const search = $('#po-search');
+            const supplierFilter = $('#supplier-filter');
+            const statusFilter = $('#status-filter');
+            const countLabel = $('#po-count');
+            const statTotal = $('#stat-total');
+            const statPending = $('#stat-pending');
+            const statReceived = $('#stat-received');
+
+            // Populate supplier filter + modal select.
+            const suppliers = [];
+            $$('tr[data-supplier]', tbody).forEach((row) => {
+                if (!suppliers.includes(row.dataset.supplier)) suppliers.push(row.dataset.supplier);
+            });
+            suppliers.sort().forEach((s) => {
+                const opt = document.createElement('option');
+                opt.value = s;
+                opt.textContent = s;
+                supplierFilter.appendChild(opt);
+                const opt2 = document.createElement('option');
+                opt2.value = s;
+                opt2.textContent = s;
+                $('#np-supplier').appendChild(opt2);
+            });
+
+            const recomputeStats = () => {
+                const rows = $$('#po-tbody tr[data-number]');
+                let pending = 0, received = 0;
+                rows.forEach((row) => {
+                    const st = row.dataset.status;
+                    if (st === 'Pending') pending++;
+                    if (st === 'Received') received++;
+                });
+                statTotal.textContent = rows.length;
+                statPending.textContent = pending;
+                statReceived.textContent = received;
+            };
+
+            const refreshCount = () => {
+                const visible = $$('tr[data-number]', tbody).filter((r) => !r.classList.contains('hidden'));
+                countLabel.textContent = visible.length + ' order' + (visible.length === 1 ? '' : 's');
+            };
+
+            const applyFilters = () => {
+                const q = search.value.trim().toLowerCase();
+                const sup = supplierFilter.value;
+                const st = statusFilter.value;
+                $$('tr[data-number]', tbody).forEach((row) => {
+                    const matchesSearch = (row.dataset.number + ' ' + row.dataset.supplier).toLowerCase().includes(q);
+                    const matchesSup = sup === 'all' || row.dataset.supplier === sup;
+                    const matchesStatus = st === 'all' || row.dataset.status === st;
+                    row.classList.toggle('hidden', !(matchesSearch && matchesSup && matchesStatus));
+                });
+                refreshCount();
+            };
+
+            search.addEventListener('input', applyFilters);
+            supplierFilter.addEventListener('change', applyFilters);
+            statusFilter.addEventListener('change', applyFilters);
+
+            function setStatus(row, status) {
+                row.dataset.status = status;
+                const badge = row.querySelector('.po-status');
+                if (badge) {
+                    badge.textContent = status;
+                    badge.className = 'po-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + (statusStyles[status] || statusStyles.Draft);
+                }
+            }
+
+            // Row actions
+            function bindRowActions(row) {
+                row.querySelector('[data-receive-po]')?.addEventListener('click', () => {
+                    if (row.dataset.status === 'Received' || row.dataset.status === 'Cancelled') return;
+                    setStatus(row, 'Received');
+                    recomputeStats();
+                });
+                row.querySelector('[data-edit-po]')?.addEventListener('click', () => {
+                    alert('Editing "' + row.dataset.number + '" is not wired up yet (frontend only).');
+                });
+                row.querySelector('[data-delete-po]')?.addEventListener('click', () => {
+                    if (confirm('Delete order ' + row.dataset.number + '?')) {
+                        row.remove();
+                        recomputeStats();
+                        refreshCount();
+                    }
+                });
+            }
+            $$('tr[data-number]', tbody).forEach(bindRowActions);
+
+            // Reorder buttons (restock suggestions)
+            $$('[data-reorder-item]').forEach((btn) =>
+                btn.addEventListener('click', () => {
+                    alert('Reorder "' + btn.dataset.reorderItem + '" — create a purchase order (frontend only).');
+                }));
+
+            // Create PO modal
+            const modal = $('#create-po-modal');
+            const openModal = () => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                modal.setAttribute('aria-hidden', 'false');
+                $('#np-item').focus();
+            };
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                modal.setAttribute('aria-hidden', 'true');
+            };
+            $('#create-po-btn')?.addEventListener('click', openModal);
+            $$('[data-close-po-modal]').forEach((el) => el.addEventListener('click', closeModal));
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+            });
+
+            const formatDate = (d) =>
+                d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+            $('#create-po-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const supplier = $('#np-supplier').value;
+                const item = $('#np-item').value.trim();
+                const qty = parseInt($('#np-qty').value, 10) || 0;
+                const cost = parseFloat($('#np-cost').value) || 0;
+                const etaValue = $('#np-eta').value;
+                if (!supplier || !item || qty <= 0) return;
+
+                const etaText = etaValue ? formatDate(new Date(etaValue + 'T00:00:00')) : '—';
+                const amount = (qty * cost).toFixed(2);
+                const nextNumber = 'PO-' + (1040 + $$('#po-tbody tr[data-number]').length + 1);
+
+                const row = document.createElement('tr');
+                row.dataset.number = nextNumber;
+                row.dataset.supplier = supplier;
+                row.dataset.status = 'Draft';
+                row.className = 'transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40';
+                row.innerHTML =
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <p class="font-semibold text-slate-800 dark:text-slate-100">' + nextNumber + '</p>' +
+                    '  <p class="text-xs text-slate-400 dark:text-slate-500">Ordered ' + formatDate(new Date()) + '</p>' +
+                    '</td>' +
+                    '<td class="px-4 py-3 sm:px-6">' +
+                    '  <p class="font-medium text-slate-700 dark:text-slate-200">' + supplier + '</p>' +
+                    '  <p class="text-xs text-slate-400 dark:text-slate-500">1 item</p>' +
+                    '</td>' +
+                    '<td class="px-4 py-3 sm:px-6"><p class="text-slate-700 dark:text-slate-200">' + etaText + '</p></td>' +
+                    '<td class="px-4 py-3 font-semibold text-slate-900 dark:text-white sm:px-6">$' + amount + '</td>' +
+                    '<td class="px-4 py-3 sm:px-6"><span class="po-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + statusStyles.Draft + '">Draft</span></td>' +
+                    '<td class="px-4 py-3 text-right sm:px-6">' +
+                    '  <div class="flex items-center justify-end gap-1">' +
+                    '    <button type="button" data-receive-po class="rounded-lg p-1.5 text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-500/10" title="Mark received" aria-label="Mark ' + nextNumber + ' as received">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>' +
+                    '    </button>' +
+                    '    <button type="button" data-edit-po class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>' +
+                    '    </button>' +
+                    '    <button type="button" data-delete-po class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">' +
+                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>' +
+                    '    </button>' +
+                    '  </div>' +
+                    '</td>';
+
+                tbody.prepend(row);
+                bindRowActions(row);
+                recomputeStats();
+                refreshCount();
+                applyFilters();
+                e.currentTarget.reset();
+                closeModal();
+            });
+
+            recomputeStats();
+            refreshCount();
+            applyFilters();
+        })();
+    </script>
+}

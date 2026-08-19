@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("RestroSync")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+07676e1b77410b821ee81cabb275ae0f89390b32")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+96e554f38aed5667a0725c79a3af6115abfa13e0")]
 [assembly: System.Reflection.AssemblyProductAttribute("RestroSync")]
 [assembly: System.Reflection.AssemblyTitleAttribute("RestroSync")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
