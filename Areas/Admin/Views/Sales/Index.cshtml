@@ -1,0 +1,196 @@
+@{
+    ViewData["Title"] = "View Sales";
+    ViewData["ActiveMenu"] = "Sales";
+
+    // Static sales dashboard data aligned to menu items.
+    var weeklySales = new (string Day, decimal Amount)[]
+    {
+        ("Mon", 3240), ("Tue", 4120), ("Wed", 3880), ("Thu", 4510), ("Fri", 5620), ("Sat", 6890), ("Sun", 4832),
+    };
+    var weeklyMax = weeklySales.Max(w => w.Amount);
+
+    var topItems = new (string Item, string Category, int Qty, decimal Revenue)[]
+    {
+        ("Margherita Pizza", "Pizza", 142, 1775.00m),
+        ("Iced Latte", "Beverage", 168, 756.00m),
+        ("Beef Burger", "Burger", 96, 1056.00m),
+        ("Spaghetti Carbonara", "Pasta", 88, 1144.00m),
+        ("Caesar Salad", "Salad", 74, 703.00m),
+        ("Pepperoni Pizza", "Pizza", 61, 854.00m),
+    };
+    var topMaxQty = topItems.Max(t => t.Qty);
+
+    var categorySales = new (string Category, decimal Amount)[]
+    {
+        ("Pizza", 2629), ("Pasta", 1144), ("Burger", 1056), ("Beverage", 756), ("Salad", 703), ("Dessert", 210),
+    };
+    var catMax = categorySales.Max(c => c.Amount);
+
+    var recentOrders = new (string Number, string Items, string Time, decimal Total, string Payment)[]
+    {
+        ("#1042", "Margherita Pizza, Iced Latte", "12:48 PM", 22.50m, "Card"),
+        ("#1041", "Beef Burger, Fries", "12:31 PM", 16.75m, "Cash"),
+        ("#1040", "Spaghetti Carbonara", "12:15 PM", 13.00m, "Card"),
+        ("#1039", "Caesar Salad, Iced Latte", "11:58 AM", 14.00m, "Card"),
+        ("#1038", "Pepperoni Pizza, Chocolate Cake", "11:40 AM", 20.00m, "Cash"),
+    };
+}
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">View Sales</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Overview of revenue, top sellers, and recent transactions</p>
+    </div>
+    <button type="button"
+            class="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-800 dark:hover:bg-slate-600 dark:focus:ring-slate-600">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+        </svg>
+        Export
+    </button>
+</div>
+
+<!-- Stats -->
+<div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Today's revenue</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$4,832</p>
+        <p class="mt-2 flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3.5 w-3.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+            </svg>
+            8% vs yesterday
+        </p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Orders today</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">86</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Avg order value</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$56.19</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Items sold</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">312</p>
+    </div>
+</div>
+
+<!-- Weekly chart + category split -->
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Weekly revenue chart -->
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60 lg:col-span-2">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Weekly revenue</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">Last 7 days</p>
+            </div>
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">$31,092</p>
+        </div>
+        <div class="mt-6 flex h-44 items-end justify-between gap-2 sm:gap-3">
+            @foreach (var w in weeklySales)
+            {
+                var pct = (int)(w.Amount / weeklyMax * 100);
+                <div class="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                    <div class="group relative flex w-full max-w-[42px] items-end justify-center">
+                        <div class="w-full rounded-t-lg bg-gradient-to-t from-emerald-600 to-emerald-400 transition-all hover:from-emerald-700 hover:to-emerald-500 dark:from-emerald-500/80 dark:to-emerald-400/60"
+                             style="height:@(pct)%"></div>
+                    </div>
+                    <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500">@w.Day</span>
+                </div>
+            }
+        </div>
+        <div class="mt-4 flex justify-between text-[11px] text-slate-400 dark:text-slate-500">
+            <span>Mon</span>
+            <span>Revenue per day</span>
+            <span>Sun</span>
+        </div>
+    </div>
+
+    <!-- Sales by category -->
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Sales by category</h2>
+        <p class="text-xs text-slate-400 dark:text-slate-500">Today</p>
+        <div class="mt-5 space-y-4">
+            @foreach (var c in categorySales)
+            {
+                var pct = (int)(c.Amount / catMax * 100);
+                <div>
+                    <div class="mb-1 flex items-center justify-between text-xs">
+                        <span class="font-medium text-slate-600 dark:text-slate-300">@c.Category</span>
+                        <span class="font-semibold text-slate-900 dark:text-white">@($"${c.Amount:N0}")</span>
+                    </div>
+                    <div class="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-700">
+                        <div class="h-full rounded-full bg-emerald-500" style="width:@(pct)%"></div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Top items + recent orders -->
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Top selling items -->
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60 lg:col-span-2">
+        <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Top selling items</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Today</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Item</th>
+                        <th class="px-5 py-3 font-semibold">Qty sold</th>
+                        <th class="px-5 py-3 font-semibold">Revenue</th>
+                        <th class="px-5 py-3 font-semibold">Share</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var t in topItems)
+                    {
+                        var pct = (int)((double)t.Qty / topMaxQty * 100);
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="px-5 py-3">
+                                <p class="font-semibold text-slate-800 dark:text-slate-100">@t.Item</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">@t.Category</p>
+                            </td>
+                            <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">@t.Qty</td>
+                            <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white">@($"${t.Revenue:N2}")</td>
+                            <td class="px-5 py-3">
+                                <div class="h-1.5 w-24 rounded-full bg-slate-100 dark:bg-slate-700">
+                                    <div class="h-full rounded-full bg-emerald-500" style="width:@(pct)%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent orders -->
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent orders</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Latest transactions</p>
+        </div>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+            @foreach (var o in recentOrders)
+            {
+                <li class="flex items-center justify-between gap-3 px-5 py-3">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-slate-800 dark:text-slate-100">@o.Number</p>
+                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">@o.Items · @o.Time</p>
+                    </div>
+                    <div class="flex shrink-0 flex-col items-end">
+                        <p class="font-semibold text-slate-900 dark:text-white">@($"${o.Total:N2}")</p>
+                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">@o.Payment</span>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+</div>

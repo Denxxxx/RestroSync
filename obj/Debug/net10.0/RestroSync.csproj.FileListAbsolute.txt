@@ -95,4 +95,4 @@ C:\Users\User\RestroSync\obj\Debug\net10.0\RestroSync.sourcelink.json
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\3vtkbmjbpc-{0}-1wqd2v7897-1wqd2v7897.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\wd9cw45fsq-{0}-455ht3tilm-455ht3tilm.gz
 C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\tjpojzsy4d-{0}-x3zbav9m2d-x3zbav9m2d.gz
-C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-hvjks9pido-hvjks9pido.gz
+C:\Users\User\RestroSync\obj\Debug\net10.0\compressed\hnli5hi121-{0}-99v1qealft-99v1qealft.gz
