@@ -1,12 +1,89 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using RestroSync.Models;
 
 namespace RestroSync.Controllers;
 
 public class RestroSyncController : Controller
 {
-    [HttpGet]
-    public IActionResult Login()
+    private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly UserManager<ApplicationUser> _userManager;
+
+    public RestroSyncController(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager)
     {
-        return View();
+        _signInManager = signInManager;
+        _userManager = userManager;
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult Login(string? returnUrl = null)
+    {
+        // Already signed in (only Admin exists for now) → go straight to the admin dashboard.
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+        }
+
+        return View(new LoginViewModel { ReturnUrl = returnUrl });
+    }
+
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(LoginViewModel model)
+    {
+        // Keep the return URL local to prevent open-redirect attacks.
+        var returnUrl = Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl : null;
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        // Reject deactivated accounts (activate/deactivate management in the admin area).
+        var user = await _userManager.FindByEmailAsync(model.Email);
+        if (user is not null && !user.IsActive)
+        {
+            ModelState.AddModelError(string.Empty,
+                "This account has been deactivated. Please contact your administrator.");
+            return View(model);
+        }
+
+        var result = await _signInManager.PasswordSignInAsync(
+            model.Email,
+            model.Password,
+            isPersistent: model.RememberMe,
+            lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+        }
+
+        if (result.IsLockedOut)
+        {
+            ModelState.AddModelError(string.Empty,
+                "Account temporarily locked out due to too many failed attempts. Please try again in a few minutes.");
+        }
+        else if (result.IsNotAllowed)
+        {
+            ModelState.AddModelError(string.Empty, "Sign in is not allowed for this account.");
+        }
+        else
+        {
+            ModelState.AddModelError(string.Empty, "Invalid email address or password.");
+        }
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await _signInManager.SignOutAsync();
+        return RedirectToAction(nameof(Login));
     }
 }
