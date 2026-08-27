@@ -1,0 +1,19 @@
+# .NET build output
+bin/
+obj/
+
+# Local .NET EF tools
+.dotnet/
+
+# Node / Tailwind
+node_modules/
+
+# IDE / editor
+.vs/
+.vscode/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+.DS_Store
