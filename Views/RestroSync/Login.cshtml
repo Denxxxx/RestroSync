@@ -46,6 +46,14 @@
                 <form class="mt-8 space-y-5" asp-controller="RestroSync" asp-action="Login" method="post" role="form" novalidate>
                     <input type="hidden" asp-for="ReturnUrl" />
 
+                    @if (ViewData["AccountDeactivated"] is true)
+                    {
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300" role="alert">
+                            <p class="font-semibold">Your account has been deactivated.</p>
+                            <p class="mt-0.5">Please contact your administrator to restore access.</p>
+                        </div>
+                    }
+
                     <div asp-validation-summary="ModelOnly"
                          class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"></div>
 

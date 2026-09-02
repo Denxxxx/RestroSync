@@ -1,66 +1,57 @@
+@model MenuIndexViewModel
 @{
     ViewData["Title"] = "Manage Menu";
     ViewData["ActiveMenu"] = "Menu";
 
-    // Static menu items connected to inventory.
-    // Each ingredient records how much is DEDUCTED per serving (Required) vs current Stock.
-    var menuItems = new (string Name, string Category, decimal Price, bool Enabled, (string Ingredient, string Unit, int Required, int Stock)[] Ingredients)[]
-    {
-        ("Margherita Pizza", "Pizza", 12.50m, true, new[]
-        {
-            ("Pizza Dough", "pc", 1, 24),
-            ("Mozzarella", "g", 150, 3200),
-            ("Tomato Sauce", "ml", 100, 1200),
-        }),
-        ("Pepperoni Pizza", "Pizza", 14.00m, true, new[]
-        {
-            ("Pizza Dough", "pc", 1, 24),
-            ("Mozzarella", "g", 150, 3200),
-            ("Pepperoni", "g", 80, 500),
-        }),
-        ("Caesar Salad", "Salad", 9.50m, true, new[]
-        {
-            ("Romaine Lettuce", "g", 200, 800),
-            ("Caesar Dressing", "ml", 40, 300),
-            ("Parmesan", "g", 20, 150),
-            ("Grilled Chicken", "g", 120, 0),
-        }),
-        ("Spaghetti Carbonara", "Pasta", 13.00m, true, new[]
-        {
-            ("Spaghetti", "g", 200, 5000),
-            ("Egg Yolk", "pc", 2, 60),
-            ("Pancetta", "g", 80, 250),
-            ("Parmesan", "g", 30, 150),
-        }),
-        ("Beef Burger", "Burger", 11.00m, true, new[]
-        {
-            ("Beef Patty", "pc", 1, 40),
-            ("Burger Bun", "pc", 1, 35),
-            ("Cheddar", "g", 30, 400),
-            ("Tomato", "pc", 2, 0),
-        }),
-        ("Iced Latte", "Beverage", 4.50m, true, new[]
-        {
-            ("Espresso", "ml", 60, 1500),
-            ("Milk", "ml", 200, 8000),
-            ("Ice", "g", 100, 5000),
-        }),
-        ("Chocolate Cake", "Dessert", 6.00m, false, new[]
-        {
-            ("Chocolate Sponge", "pc", 1, 12),
-            ("Chocolate Glaze", "ml", 30, 120),
-        }),
-        ("Margherita Calzone", "Pizza", 11.50m, true, new[]
-        {
-            ("Pizza Dough", "pc", 1, 24),
-            ("Mozzarella", "g", 120, 3200),
-            ("Tomato Sauce", "ml", 80, 200),
-        }),
-    };
+    var today = DateTime.Today;
 
-    var total = menuItems.Length;
-    var availableCount = menuItems.Count(i => i.Enabled && i.Ingredients.All(x => x.Stock >= x.Required));
-    var lowStockCount = menuItems.Count(i => i.Ingredients.Any(x => x.Stock < x.Required));
+    string CategoryBadge(string category) => category switch
+    {
+        "Pizza" => "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400",
+        "Salad" => "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400",
+        "Pasta" => "bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-400",
+        "Burger" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+        "Beverage" => "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400",
+        "Dessert" => "bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-400",
+        _ => "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300",
+    };
+}
+
+<style>
+    @@keyframes rs-toast-in { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: translateY(0); } }
+    @@keyframes rs-toast-out { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-14px); } }
+    .rs-toast { animation: rs-toast-in .25s ease-out; }
+    .rs-toast.hide { animation: rs-toast-out .3s ease-in forwards; }
+</style>
+
+@* Auto-dismissing toast — same style as the Manage Users page. *@
+@if (TempData["SuccessMessage"] is string success)
+{
+    <div id="toast-success" class="pointer-events-none fixed inset-x-0 top-4 z-[100] flex justify-center px-4">
+        <div class="rs-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-emerald-200 bg-white py-3 pl-3 pr-2 shadow-xl dark:border-emerald-800 dark:bg-slate-800">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            </span>
+            <p class="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">@success</p>
+            <button type="button" class="dismiss-toast rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+    </div>
+}
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div id="toast-error" class="pointer-events-none fixed inset-x-0 top-4 z-[100] flex justify-center px-4">
+        <div class="rs-toast pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-rose-200 bg-white py-3 pl-3 pr-2 shadow-xl dark:border-rose-800 dark:bg-slate-800">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
+            </span>
+            <p class="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">@error</p>
+            <button type="button" class="dismiss-toast rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300" aria-label="Dismiss">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+    </div>
 }
 
 <!-- Header -->
@@ -82,15 +73,15 @@
 <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total menu items</p>
-        <p id="stat-total" class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@total</p>
+        <p id="stat-total" class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@Model.Items.Count</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Available now</p>
-        <p id="stat-available" class="mt-3 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">@availableCount</p>
+        <p id="stat-available" class="mt-3 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">@Model.Items.Count(i => i.IsAvailable && i.Status == "Active" && i.StockState == "ok")</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Low / out of stock</p>
-        <p id="stat-low" class="mt-3 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">@lowStockCount</p>
+        <p id="stat-low" class="mt-3 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">@Model.Items.Count(i => i.StockState is "low" or "out")</p>
     </div>
 </div>
 
@@ -105,20 +96,33 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                     </svg>
                 </span>
-                <input id="menu-search" type="search" placeholder="Search menu..."
+                <input id="menu-search" type="search" placeholder="Search menu..." value="@Model.Search"
                        class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
             </div>
             <select id="category-filter"
                     class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
                 <option value="all">All categories</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.CategoryName">@c.CategoryName</option>
+                }
             </select>
+            <form method="get" action="@Url.Action("Index")" class="flex items-center gap-2">
+                <select name="status" onchange="this.form.submit()"
+                        class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                    <option value="All" selected="@(Model.StatusFilter == "All")">All statuses</option>
+                    <option value="Active" selected="@(Model.StatusFilter == "Active")">Active</option>
+                    <option value="Inactive" selected="@(Model.StatusFilter == "Inactive")">Inactive</option>
+                </select>
+                <input type="hidden" name="search" value="@Model.Search" />
+            </form>
         </div>
         <p id="menu-count" class="text-xs font-medium text-slate-400 dark:text-slate-500"></p>
     </div>
 
     <!-- Table -->
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[900px] text-left text-sm">
+        <table class="w-full min-w-[960px] text-left text-sm">
             <thead>
                 <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
                     <th class="px-4 py-3 font-semibold sm:px-6">Item</th>
@@ -129,37 +133,54 @@
                 </tr>
             </thead>
             <tbody id="menu-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
-                @foreach (var item in menuItems)
+                @foreach (var item in Model.Items)
                 {
-                    var anyOut = item.Ingredients.Any(i => i.Stock == 0);
-                    var anyLow = item.Ingredients.Any(i => i.Stock > 0 && i.Stock < i.Required);
-                    var stockState = anyOut ? "out" : (anyLow ? "low" : "ok");
-                    var price = $"${item.Price:F2}";
+                    var anyOut = item.StockState == "out";
+                    var anyLow = item.StockState == "low";
 
                     var statusLabel = "Available";
                     var statusClass = "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400";
-                    if (!item.Enabled) { statusLabel = "Hidden"; statusClass = "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300"; }
+                    if (item.Status != "Active") { statusLabel = "Inactive"; statusClass = "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300"; }
+                    else if (!item.IsAvailable) { statusLabel = "Hidden"; statusClass = "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300"; }
                     else if (anyOut) { statusLabel = "Out of stock"; statusClass = "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"; }
                     else if (anyLow) { statusLabel = "Low stock"; statusClass = "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"; }
 
-                    <tr data-name="@item.Name" data-category="@item.Category" class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    var ingredientsJson = Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                        item.Ingredients.Select(i => new { inventoryId = i.InventoryId, qtyReq = i.Required })));
+
+                    <tr data-id="@item.MenuItemId"
+                        data-name="@item.MenuName"
+                        data-category="@item.CategoryName"
+                        data-category-id="@item.CategoryId"
+                        data-stock="@item.StockState"
+                        data-price="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                        data-prep="@item.PreparationTime"
+                        data-available="@(item.IsAvailable.ToString().ToLowerInvariant())"
+                        data-description="@item.Description"
+                        data-ingredients='@ingredientsJson'
+                        class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td class="px-4 py-3 sm:px-6">
                             <div class="min-w-0">
                                 <p class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
-                                    @item.Name
-                                    @if (!item.Enabled || anyOut || anyLow)
+                                    @item.MenuName
+                                    @if (!item.IsAvailable || anyOut || anyLow || item.Status != "Active")
                                     {
-                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide @statusClass">@(anyOut ? "Out" : anyLow ? "Low" : "Hidden")</span>
+                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide @statusClass">@(anyOut ? "Out" : anyLow ? "Low" : item.Status != "Active" ? "Inactive" : "Hidden")</span>
                                     }
                                 </p>
                                 <p class="mt-0.5">
-                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-500/15 dark:text-slate-300">@item.Category</span>
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium @CategoryBadge(item.CategoryName)">@item.CategoryName</span>
+                                    <span class="ml-1 text-xs text-slate-400 dark:text-slate-500">@item.PreparationTime min</span>
                                 </p>
                             </div>
                         </td>
-                        <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white sm:px-6">@price</td>
+                        <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white sm:px-6">@($"${item.Price:F2}")</td>
                         <td class="px-4 py-3 sm:px-6">
                             <div class="flex max-w-md flex-wrap gap-1.5">
+                                @if (item.Ingredients.Count == 0)
+                                {
+                                    <span class="text-xs text-slate-400 dark:text-slate-500">No ingredients configured</span>
+                                }
                                 @foreach (var ing in item.Ingredients)
                                 {
                                     var outOfStock = ing.Stock == 0;
@@ -171,19 +192,30 @@
                                             : "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300";
                                     <span title="Deducts @ing.Required@ing.Unit per serving · @ing.Stock@ing.Unit in stock"
                                           class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium @chipClass">
-                                        @ing.Ingredient · @ing.Stock@ing.Unit
+                                        @ing.InventoryName · @ing.Stock@ing.Unit
                                     </span>
                                 }
                             </div>
                         </td>
                         <td class="px-4 py-3 sm:px-6">
                             <div class="flex items-center gap-2">
-                                <button type="button" role="switch" aria-checked="@(item.Enabled ? "true" : "false")" aria-label="Toggle availability of @item.Name"
-                                        data-stock="@stockState"
-                                        class="avail-toggle @(item.Enabled ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700") relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-900/50">
-                                    <span class="@(item.Enabled ? "translate-x-5" : "translate-x-0") inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform"></span>
-                                </button>
-                                <span class="avail-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@statusLabel</span>
+                                @if (item.Status == "Active")
+                                {
+                                    <form method="post" action="@Url.Action("ToggleAvailability")" class="flex items-center gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.MenuItemId" />
+                                        <input type="hidden" name="available" value="@((!item.IsAvailable).ToString().ToLowerInvariant())" />
+                                        <button type="submit" role="switch" aria-checked="@(item.IsAvailable ? "true" : "false")" aria-label="Toggle availability of @item.MenuName"
+                                                class="@(item.IsAvailable ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-700") relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-900/50">
+                                            <span class="@(item.IsAvailable ? "translate-x-5" : "translate-x-0") inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform"></span>
+                                        </button>
+                                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@statusLabel</span>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@statusLabel</span>
+                                }
                             </div>
                         </td>
                         <td class="px-4 py-3 text-right sm:px-6">
@@ -191,11 +223,34 @@
                                 <button type="button" data-edit-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>
                                 </button>
-                                <button type="button" data-delete-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
-                                </button>
+                                @if (item.Status == "Active")
+                                {
+                                    <form method="post" action="@Url.Action("Deactivate")" data-confirm="Deactivate this menu item? It will be hidden from the active menu." data-confirm-ok="Deactivate">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.MenuItemId" />
+                                        <button type="submit" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Deactivate">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form method="post" action="@Url.Action("Activate")">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.MenuItemId" />
+                                        <button type="submit" class="rounded-lg p-1.5 text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-500/10" title="Activate">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
+                                        </button>
+                                    </form>
+                                }
                             </div>
                         </td>
+                    </tr>
+                }
+                @if (Model.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="px-4 py-12 text-center text-sm text-slate-400 dark:text-slate-500">No menu items found.</td>
                     </tr>
                 }
             </tbody>
@@ -203,14 +258,14 @@
     </div>
 </div>
 
-<!-- Add Item modal -->
-<div id="add-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" aria-hidden="true">
+<!-- Add / Edit Item modal -->
+<div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 @(Model.ShowCreateModal || Model.EditId > 0 ? "flex" : "")" aria-hidden="@(Model.ShowCreateModal || Model.EditId > 0 ? "false" : "true")">
     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-close-item-modal></div>
     <div class="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
         <div class="flex items-start justify-between">
             <div>
-                <h3 class="text-lg font-semibold text-slate-900 dark:text-white">Add Menu Item</h3>
-                <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Create a new item. Ingredients are configured in inventory.</p>
+                <h3 id="item-modal-title" class="text-lg font-semibold text-slate-900 dark:text-white">Add Menu Item</h3>
+                <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Create a new item and its ingredient recipe.</p>
             </div>
             <button type="button" data-close-item-modal
                     class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
@@ -221,31 +276,79 @@
             </button>
         </div>
 
-        <form id="add-item-form" class="mt-5 space-y-4">
+        <form id="item-form" method="post" asp-antiforgery="true" class="mt-5 space-y-4">
+            <div asp-validation-summary="ModelOnly" class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-400"></div>
+            <input type="hidden" name="MenuItemId" id="f-MenuItemId" value="@(Model.Form.MenuItemId ?? 0)" />
+
             <div>
-                <label for="ni-name" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Item name</label>
-                <input id="ni-name" type="text" required placeholder="e.g. Truffle Fries"
+                <label for="f-MenuName" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Item name</label>
+                <input id="f-MenuName" name="MenuName" type="text" required maxlength="150" placeholder="e.g. Truffle Fries" value="@Model.Form.MenuName"
                        class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label for="ni-category" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Category</label>
-                    <select id="ni-category"
-                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50"></select>
+                    <label for="f-CategoryId" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Category</label>
+                    <select id="f-CategoryId" name="CategoryId" required
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                        <option value="">Select category</option>
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.CategoryId" selected="@(c.CategoryId == Model.Form.CategoryId)">@c.CategoryName</option>
+                        }
+                    </select>
                 </div>
                 <div>
-                    <label for="ni-price" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Price ($)</label>
-                    <input id="ni-price" type="number" min="0" step="0.01" required placeholder="0.00"
+                    <label for="f-Price" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Price ($)</label>
+                    <input id="f-Price" name="Price" type="number" min="0" step="0.01" required placeholder="0.00" value="@Model.Form.Price"
                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
                 </div>
             </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="f-Prep" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Prep time (min)</label>
+                    <input id="f-Prep" name="PreparationTime" type="number" min="0" max="1440" required value="@Model.Form.PreparationTime"
+                           class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                </div>
+                <div>
+                    <label for="f-Available" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Availability</label>
+                    <select id="f-Available" name="IsAvailable"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                        <option value="true">Available</option>
+                        <option value="false">Hidden</option>
+                    </select>
+                </div>
+            </div>
             <div>
-                <label for="ni-status" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Availability</label>
-                <select id="ni-status"
-                        class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
-                    <option value="Available">Available</option>
-                    <option value="Hidden">Hidden</option>
-                </select>
+                <label for="f-Description" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Description (optional)</label>
+                <textarea id="f-Description" name="Description" rows="2" maxlength="500" placeholder="Short description"
+                          class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">@Model.Form.Description</textarea>
+            </div>
+
+            <div>
+                <div class="mb-1.5 flex items-center justify-between">
+                    <p class="text-sm font-medium text-slate-700 dark:text-slate-300">Ingredients</p>
+                    <button type="button" id="add-ingredient-btn"
+                            class="text-xs font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400">+ Add ingredient</button>
+                </div>
+                <div id="ingredient-rows" class="space-y-2">
+                    @for (var i = 0; i < Model.Form.Ingredients.Count; i++)
+                    {
+                        <div class="ing-row grid grid-cols-[1fr_72px_auto] items-center gap-2">
+                            <select name="Ingredients[@i].InventoryId"
+                                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50">
+                                <option value="">— select —</option>
+                                @foreach (var inv in Model.InventoryOptions)
+                                {
+                                    <option value="@inv.InventoryId" selected="@(inv.InventoryId == Model.Form.Ingredients[i].InventoryId)">@inv.Name (@inv.Unit)</option>
+                                }
+                            </select>
+                            <input name="Ingredients[@i].QtyReq" type="number" min="1" required value="@Model.Form.Ingredients[i].QtyReq" title="Qty required per serving"
+                                   class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50" />
+                            <button type="button" data-remove-ing class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Remove ingredient" aria-label="Remove ingredient">✕</button>
+                        </div>
+                    }
+                </div>
+                <p class="mt-1.5 text-xs text-slate-400 dark:text-slate-500">Required qty per serving is checked against current inventory stock.</p>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-2">
@@ -253,7 +356,7 @@
                         class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus:ring-slate-600">
                     Cancel
                 </button>
-                <button type="submit"
+                <button type="submit" id="item-form-submit"
                         class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
                     Add Item
                 </button>
@@ -270,22 +373,6 @@
             const $ = (sel, root = document) => root.querySelector(sel);
             const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-            const categoryBadgeStyles = {
-                Pizza: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400',
-                Salad: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400',
-                Pasta: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-400',
-                Burger: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
-                Beverage: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400',
-                Dessert: 'bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-400',
-            };
-
-            const statusStyles = {
-                Available: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
-                'Out of stock': 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
-                'Low stock': 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
-                Hidden: 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300',
-            };
-
             const tbody = $('#menu-tbody');
             const search = $('#menu-search');
             const categoryFilter = $('#category-filter');
@@ -294,57 +381,26 @@
             const statAvailable = $('#stat-available');
             const statLow = $('#stat-low');
 
-            // Populate the category filter from existing rows.
-            const categories = [];
-            $$('tr[data-category]', tbody).forEach((row) => {
-                if (!categories.includes(row.dataset.category)) categories.push(row.dataset.category);
-            });
-            categories.sort().forEach((c) => {
-                const opt = document.createElement('option');
-                opt.value = c;
-                opt.textContent = c;
-                categoryFilter.appendChild(opt);
-                const opt2 = document.createElement('option');
-                opt2.value = c;
-                opt2.textContent = c;
-                $('#ni-category').appendChild(opt2);
-            });
+            const inventoryOptions = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.InventoryOptions.Select(o => new { value = o.InventoryId, label = $"{o.Name} ({o.Unit})" })));
 
-            const statusFor = (btn) => {
-                const on = btn.getAttribute('aria-checked') === 'true';
-                const stock = btn.dataset.stock;
-                if (!on) return 'Hidden';
-                if (stock === 'out') return 'Out of stock';
-                if (stock === 'low') return 'Low stock';
-                return 'Available';
-            };
-
-            const updateStatus = (btn) => {
-                const label = statusFor(btn);
-                const badge = btn.parentElement.querySelector('.avail-status');
-                if (!badge) return;
-                badge.textContent = label;
-                badge.className = 'avail-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + (statusStyles[label] || statusStyles.Hidden);
+            // ---------- filtering (client-side) ----------
+            const refreshCount = () => {
+                const visible = $$('tr[data-name]', tbody).filter((r) => !r.classList.contains('hidden'));
+                countLabel.textContent = visible.length + ' item' + (visible.length === 1 ? '' : 's');
             };
 
             const recomputeStats = () => {
-                const rows = $$('#menu-tbody tr[data-name]');
-                let available = 0;
-                let low = 0;
+                const rows = $$('tr[data-name]', tbody).filter((r) => !r.classList.contains('hidden'));
+                let available = 0, low = 0;
                 rows.forEach((row) => {
-                    const btn = row.querySelector('.avail-toggle');
-                    const label = statusFor(btn);
-                    if (label === 'Available') available++;
-                    if (label === 'Low stock' || label === 'Out of stock') low++;
+                    const on = row.dataset.available === 'true';
+                    const stock = row.dataset.stock || 'ok';
+                    if (on && stock === 'ok') available++;
+                    if (stock === 'low' || stock === 'out') low++;
                 });
                 statTotal.textContent = rows.length;
                 statAvailable.textContent = available;
                 statLow.textContent = low;
-            };
-
-            const refreshCount = () => {
-                const visible = $$('tr[data-name]', tbody).filter((r) => !r.classList.contains('hidden'));
-                countLabel.textContent = visible.length + ' item' + (visible.length === 1 ? '' : 's');
             };
 
             const applyFilters = () => {
@@ -356,115 +412,158 @@
                     row.classList.toggle('hidden', !(matchesSearch && matchesCat));
                 });
                 refreshCount();
+                recomputeStats();
             };
 
             search.addEventListener('input', applyFilters);
             categoryFilter.addEventListener('change', applyFilters);
 
-            // Availability toggles
-            const bindToggle = (btn) =>
-                btn.addEventListener('click', () => {
-                    const on = btn.getAttribute('aria-checked') !== 'true';
-                    btn.setAttribute('aria-checked', String(on));
-                    btn.classList.toggle('bg-emerald-500', on);
-                    btn.classList.toggle('bg-slate-300', !on);
-                    btn.classList.toggle('dark:bg-slate-700', !on);
-                    btn.querySelector('span').classList.toggle('translate-x-5', on);
-                    btn.querySelector('span').classList.toggle('translate-x-0', !on);
-                    updateStatus(btn);
-                    recomputeStats();
-                });
-
-            $$('.avail-toggle', tbody).forEach(bindToggle);
-
-            // Row actions
-            function bindRowActions(row) {
-                row.querySelector('[data-delete-item]')?.addEventListener('click', () => {
-                    if (confirm('Delete this menu item?')) {
-                        row.remove();
-                        recomputeStats();
-                        refreshCount();
-                    }
-                });
-                row.querySelector('[data-edit-item]')?.addEventListener('click', () => {
-                    alert('Editing "' + row.dataset.name + '" is not wired up yet (frontend only).');
-                });
+            // ---------- Toast (auto-dismiss after ~4s) ----------
+            const toast = $('#toast-success') || $('#toast-error');
+            if (toast) {
+                const hide = () => {
+                    if (toast.classList.contains('hide')) return;
+                    toast.classList.add('hide');
+                    setTimeout(() => toast.remove(), 350);
+                };
+                toast.querySelector('.dismiss-toast')?.addEventListener('click', hide);
+                setTimeout(hide, 4000);
             }
-            $$('tr[data-name]', tbody).forEach(bindRowActions);
 
-            // Add Item modal
-            const modal = $('#add-item-modal');
-            const openModal = () => {
+            // ---------- ingredient repeater ----------
+            const rows = $('#ingredient-rows');
+
+            const optionHtml = (value, label) => {
+                const o = document.createElement('option');
+                o.value = value;
+                o.textContent = label;
+                return o;
+            };
+
+            const renumber = () => {
+                $$('.ing-row', rows).forEach((row, i) => {
+                    row.querySelector('select').name = 'Ingredients[' + i + '].InventoryId';
+                    row.querySelector('input[type=number]').name = 'Ingredients[' + i + '].QtyReq';
+                });
+            };
+
+            const addIngredientRow = (invId = 0, qty = 1) => {
+                const row = document.createElement('div');
+                row.className = 'ing-row grid grid-cols-[1fr_72px_auto] items-center gap-2';
+
+                const select = document.createElement('select');
+                select.className = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50';
+                select.appendChild(optionHtml('', '— select —'));
+                inventoryOptions.forEach((o) => {
+                    const opt = optionHtml(o.value, o.label);
+                    if (Number(o.value) === Number(invId)) opt.selected = true;
+                    select.appendChild(opt);
+                });
+
+                const qtyInput = document.createElement('input');
+                qtyInput.type = 'number';
+                qtyInput.min = '1';
+                qtyInput.required = true;
+                qtyInput.value = qty;
+                qtyInput.title = 'Qty required per serving';
+                qtyInput.className = 'w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-emerald-500 dark:focus:bg-slate-900 dark:focus:ring-emerald-900/50';
+
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.dataset.removeIng = '';
+                remove.className = 'rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400';
+                remove.title = 'Remove ingredient';
+                remove.textContent = '✕';
+                remove.addEventListener('click', () => { row.remove(); renumber(); });
+
+                row.appendChild(select);
+                row.appendChild(qtyInput);
+                row.appendChild(remove);
+                rows.appendChild(row);
+                renumber();
+            };
+
+            $$('[data-remove-ing]', rows).forEach((btn) => btn.addEventListener('click', () => { btn.closest('.ing-row').remove(); renumber(); }));
+            $('#add-ingredient-btn').addEventListener('click', () => addIngredientRow());
+
+            // ---------- modal ----------
+            const modal = $('#item-modal');
+            const form = $('#item-form');
+            const title = $('#item-modal-title');
+            const submitBtn = $('#item-form-submit');
+
+            const openModal = (editing) => {
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
                 modal.setAttribute('aria-hidden', 'false');
-                $('#ni-name').focus();
+                $('#f-MenuName').focus();
+                if (!editing) {
+                    form.action = '@Url.Action("Create")';
+                    form.reset();
+                    $('#f-MenuItemId').value = '0';
+                    $('#f-Available').value = 'true';
+                    rows.querySelectorAll('.ing-row').forEach((r) => r.remove());
+                    title.textContent = 'Add Menu Item';
+                    submitBtn.textContent = 'Add Item';
+                }
             };
             const closeModal = () => {
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
                 modal.setAttribute('aria-hidden', 'true');
             };
-            $('#add-item-btn')?.addEventListener('click', openModal);
+
+            $('#add-item-btn')?.addEventListener('click', () => openModal(false));
             $$('[data-close-item-modal]').forEach((el) => el.addEventListener('click', closeModal));
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
             });
 
-            $('#add-item-form').addEventListener('submit', (e) => {
-                e.preventDefault();
-                const name = $('#ni-name').value.trim();
-                const category = $('#ni-category').value;
-                const price = parseFloat($('#ni-price').value);
-                const available = $('#ni-status').value === 'Available';
-                if (!name || isNaN(price)) return;
+            // Edit: fill from row data attributes
+            $$('tr[data-name]', tbody).forEach((row) => {
+                row.querySelector('[data-edit-item]')?.addEventListener('click', () => {
+                    $('#f-MenuItemId').value = row.dataset.id;
+                    $('#f-MenuName').value = row.dataset.name;
+                    $('#f-CategoryId').value = row.dataset.categoryId;
+                    $('#f-Price').value = row.dataset.price;
+                    $('#f-Prep').value = row.dataset.prep;
+                    $('#f-Available').value = row.dataset.available === 'true' ? 'true' : 'false';
+                    $('#f-Description').value = row.dataset.description || '';
 
-                const catBadge = categoryBadgeStyles[category] || 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300';
+                    // ingredients
+                    rows.querySelectorAll('.ing-row').forEach((r) => r.remove());
+                    let ingredients = [];
+                    try { ingredients = JSON.parse(row.dataset.ingredients || '[]'); } catch (e) { ingredients = []; }
+                    if (ingredients.length === 0) addIngredientRow();
+                    ingredients.forEach((ing) => addIngredientRow(ing.inventoryId, ing.qtyReq));
 
-                const row = document.createElement('tr');
-                row.dataset.name = name;
-                row.dataset.category = category;
-                row.className = 'transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40';
-                row.innerHTML =
-                    '<td class="px-4 py-3 sm:px-6">' +
-                    '  <div class="min-w-0">' +
-                    '    <p class="font-semibold text-slate-800 dark:text-slate-100">' + name + '</p>' +
-                    '    <p class="mt-0.5"><span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ' + catBadge + '">' + category + '</span></p>' +
-                    '  </div>' +
-                    '</td>' +
-                    '<td class="px-4 py-3 font-semibold text-slate-900 dark:text-white sm:px-6">$' + price.toFixed(2) + '</td>' +
-                    '<td class="px-4 py-3 sm:px-6"><span class="text-xs text-slate-400 dark:text-slate-500">No ingredients configured</span></td>' +
-                    '<td class="px-4 py-3 sm:px-6">' +
-                    '  <div class="flex items-center gap-2">' +
-                    '    <button type="button" role="switch" aria-checked="' + available + '" data-stock="ok" class="avail-toggle ' + (available ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700') + ' relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:focus:ring-emerald-900/50">' +
-                    '      <span class="' + (available ? 'translate-x-5' : 'translate-x-0') + ' inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform"></span>' +
-                    '    </button>' +
-                    '    <span class="avail-status inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ' + (statusStyles[available ? 'Available' : 'Hidden']) + '">' + (available ? 'Available' : 'Hidden') + '</span>' +
-                    '  </div>' +
-                    '</td>' +
-                    '<td class="px-4 py-3 text-right sm:px-6">' +
-                    '  <div class="flex items-center justify-end gap-1">' +
-                    '    <button type="button" data-edit-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Edit">' +
-                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>' +
-                    '    </button>' +
-                    '    <button type="button" data-delete-item class="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-400" title="Delete">' +
-                    '      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>' +
-                    '    </button>' +
-                    '  </div>' +
-                    '</td>';
-
-                tbody.prepend(row);
-                bindToggle(row.querySelector('.avail-toggle'));
-                bindRowActions(row);
-                recomputeStats();
-                refreshCount();
-                applyFilters();
-                e.currentTarget.reset();
-                closeModal();
+                    form.action = '@Url.Action("Edit")';
+                    title.textContent = 'Edit ' + row.dataset.name;
+                    submitBtn.textContent = 'Save Changes';
+                    openModal(true);
+                });
             });
 
-            recomputeStats();
+            // Re-open modal automatically after a failed POST.
+            @if (Model.ShowCreateModal)
+            {
+                <text>
+                openModal(false);
+                </text>
+            }
+            @if (Model.EditId > 0)
+            {
+                <text>
+                (function () {
+                    const row = document.querySelector('tr[data-id="' + @Model.EditId + '"]');
+                    if (row) row.querySelector('[data-edit-item]')?.click();
+                    else openModal(false);
+                })();
+                </text>
+            }
+
             refreshCount();
+            recomputeStats();
             applyFilters();
         })();
     </script>

@@ -11,7 +11,8 @@ public class UserListItem
 
     public bool IsActive { get; set; }
 
-    public bool IsAdmin { get; set; }
+    /// <summary>The user's primary role (Admin, Cashier, Inventory Staff, ...).</summary>
+    public string Role { get; set; } = string.Empty;
 
     /// <summary>Two-letter initials used for the avatar bubble.</summary>
     public string Initials { get; set; } = string.Empty;

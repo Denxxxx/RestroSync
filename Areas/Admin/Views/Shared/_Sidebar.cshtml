@@ -1,3 +1,7 @@
+@using Microsoft.AspNetCore.Identity
+@using RestroSync.Models
+@using System.Security.Claims
+@inject UserManager<ApplicationUser> _userManager
 @{
     var activeMenu = ViewData["ActiveMenu"]?.ToString() ?? "Dashboard";
 
@@ -10,6 +14,21 @@
     string IconClass(string key) =>
         key == activeMenu ? "h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
                           : "h-5 w-5 shrink-0 text-slate-400 dark:text-slate-500";
+
+    // Resolve the signed-in user so the sidebar shows their real name + email.
+    var currentUser = User.Identity?.IsAuthenticated == true ? await _userManager.GetUserAsync(User) : null;
+    var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName) ? currentUser.FullName : (User.Identity?.Name ?? "Account");
+    var displayEmail = currentUser?.Email ?? User.Identity?.Name ?? string.Empty;
+    var displayInitials = Initials(displayName);
+
+    string Initials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1
+            ? parts[0][..1]
+            : string.Concat(parts[0][..1], parts[^1][..1]).ToUpperInvariant();
+    }
 }
 
 <!-- Sidebar -->
@@ -133,10 +152,10 @@
     <!-- Profile -->
     <div class="shrink-0 border-t border-slate-100 p-4 dark:border-slate-800">
         <div class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-slate-50 dark:hover:bg-slate-800/50">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-sm font-bold text-white">RA</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-sm font-bold text-white">@displayInitials</span>
             <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">Restaurant Admin</p>
-                <p class="truncate text-xs text-slate-400 dark:text-slate-500">@User.Identity?.Name</p>
+                <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">@displayName</p>
+                <p class="truncate text-xs text-slate-400 dark:text-slate-500">@displayEmail</p>
             </div>
             <form asp-area="" asp-controller="RestroSync" asp-action="Logout" method="post" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Sign out">
                 <button type="submit" aria-label="Sign out" class="block">

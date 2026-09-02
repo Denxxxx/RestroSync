@@ -65,3 +65,78 @@
   // Initial state.
   setOpen(isDesktop());
 })();
+
+/**
+ * Custom confirmation dialog.
+ *
+ * Any <form data-confirm="Message text" data-confirm-ok="Button label"> that is
+ * submitted will open the styled dialog instead of the native window.confirm.
+ * On "Confirm" the form is submitted natively. Esc / backdrop / Cancel closes it.
+ */
+(() => {
+  'use strict';
+
+  const modal = document.getElementById('confirm-modal');
+  const messageEl = document.getElementById('confirm-message');
+  const okBtn = document.getElementById('confirm-ok');
+  if (!modal) return;
+
+  let pendingForm = null;
+  let pendingSubmitter = null;
+
+  const openConfirm = (message, okLabel) => {
+    if (messageEl) messageEl.textContent = message;
+    if (okBtn && okLabel) okBtn.textContent = okLabel;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    modal.setAttribute('aria-hidden', 'false');
+    okBtn?.focus();
+  };
+
+  const closeConfirm = () => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    modal.setAttribute('aria-hidden', 'true');
+    pendingForm = null;
+    pendingSubmitter = null;
+  };
+
+  modal.querySelectorAll('[data-confirm-close]').forEach((el) =>
+    el.addEventListener('click', closeConfirm));
+
+  okBtn?.addEventListener('click', () => {
+    const form = pendingForm;
+    const submitter = pendingSubmitter;
+    closeConfirm();
+    if (!form) return;
+    // Flag so the submit interceptor lets this one through.
+    form.dataset.confirmHandled = 'true';
+    if (submitter) {
+      form.requestSubmit(submitter);
+    } else {
+      form.requestSubmit();
+    }
+  });
+
+  // Escape closes the dialog.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeConfirm();
+  });
+
+  // Intercept submits on forms that opted in with data-confirm.
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || !form.matches || !form.matches('form[data-confirm]')) return;
+
+    if (form.dataset.confirmHandled === 'true') {
+      delete form.dataset.confirmHandled;
+      return;
+    }
+
+    e.preventDefault();
+    pendingForm = form;
+    pendingSubmitter = e.submitter || null;
+    const okLabel = form.dataset.confirmOk || e.submitter?.dataset?.confirmOk || null;
+    openConfirm(form.dataset.confirm || 'Are you sure?', okLabel);
+  });
+})();

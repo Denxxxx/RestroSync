@@ -37,4 +37,8 @@ public class CreateUserViewModel
 
     [Display(Name = "Status")]
     public bool IsActive { get; set; } = true;
+
+    [Required(ErrorMessage = "Please select a role.")]
+    [Display(Name = "Role")]
+    public string Role { get; set; } = string.Empty;
 }

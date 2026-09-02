@@ -1,17 +1,36 @@
 namespace RestroSync.Models;
 
 /// <summary>
-/// Sample entity representing a menu item stored in the RestroSyncDB database.
+/// Menu item (table: menu_items). Links to a Category and to Inventory via
+/// MenuIngredients (the recipe of each serving).
 /// </summary>
 public class MenuItem
 {
-    public int Id { get; set; }
+    public int MenuItemId { get; set; }
 
-    public required string Name { get; set; }
+    public int CategoryId { get; set; }
 
-    public string Category { get; set; } = "General";
+    public string MenuName { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
 
     public decimal Price { get; set; }
 
-    public bool IsEnabled { get; set; } = true;
+    public string? MenuImg { get; set; }
+
+    public bool IsAvailable { get; set; } = true;
+
+    /// <summary>Preparation time in minutes.</summary>
+    public int PreparationTime { get; set; }
+
+    /// <summary>Active | Inactive (soft delete).</summary>
+    public string Status { get; set; } = "Active";
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    public Category Category { get; set; } = null!;
+
+    public ICollection<MenuIngredient> Ingredients { get; set; } = new List<MenuIngredient>();
 }
