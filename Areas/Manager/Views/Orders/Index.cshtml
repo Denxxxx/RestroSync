@@ -1,0 +1,42 @@
+@{
+    ViewData["Title"] = "View/manage orders";
+    ViewData["ActiveMenu"] = "Orders";
+}
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">View/manage orders</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Monitor and manage every order from ticket to check</p>
+    </div>
+    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3 w-3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+        </svg>
+        Static preview
+    </span>
+</div>
+
+<!-- Placeholder card -->
+<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <div class="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-12">
+        <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-8 w-8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+            </svg>
+        </span>
+        <div class="max-w-md">
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Orders</h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">This section is a static placeholder for now. It will give you a live view of every order so you can step in when the floor gets busy.</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Order queue</span>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Kitchen tickets</span>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Order status</span>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Splits &amp; comps</span>
+        </div>
+        <a asp-area="Manager" asp-controller="Dashboard" asp-action="Index" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            Back to Manager Overview
+        </a>
+    </div>
+</div>

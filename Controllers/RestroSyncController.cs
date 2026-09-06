@@ -19,12 +19,13 @@ public class RestroSyncController : Controller
 
     [HttpGet]
     [AllowAnonymous]
-    public IActionResult Login(string? returnUrl = null)
+    public async Task<IActionResult> Login(string? returnUrl = null)
     {
-        // Already signed in (only Admin exists for now) → go straight to the admin dashboard.
+        // Already signed in → go to the landing page for the user's role
+        // (Admin → Admin dashboard, Manager → Manager dashboard, others signed out).
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+            return await RedirectHomeAsync();
         }
 
         // A deactivated user's session is revoked on their next request by the cookie
@@ -75,7 +76,7 @@ public class RestroSyncController : Controller
 
         if (result.Succeeded)
         {
-            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+            return await RedirectHomeAsync();
         }
 
         if (result.IsLockedOut)
@@ -99,6 +100,27 @@ public class RestroSyncController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        await _signInManager.SignOutAsync();
+        return RedirectToAction(nameof(Login));
+    }
+
+    /// <summary>
+    /// Sends an authenticated user to the landing page for their role. Roles without a
+    /// dedicated area yet (e.g. Cashier / Inventory Staff) are signed out so they never
+    /// end up in an access-denied redirect loop.
+    /// </summary>
+    private async Task<IActionResult> RedirectHomeAsync()
+    {
+        if (User.IsInRole("Admin"))
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+        }
+
+        if (User.IsInRole("Manager"))
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = "Manager" });
+        }
+
         await _signInManager.SignOutAsync();
         return RedirectToAction(nameof(Login));
     }

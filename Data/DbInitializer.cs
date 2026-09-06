@@ -10,15 +10,20 @@ namespace RestroSync.Data;
 public static class DbInitializer
 {
     public const string AdminRole = "Admin";
+    public const string ManagerRole = "Manager";
     public const string CashierRole = "Cashier";
     public const string InventoryStaffRole = "Inventory Staff";
 
     /// <summary>Roles seeded on startup. Add more names here as needed.</summary>
-    public static readonly string[] Roles = { AdminRole, CashierRole, InventoryStaffRole };
+    public static readonly string[] Roles = { AdminRole, ManagerRole, CashierRole, InventoryStaffRole };
 
     // Default admin credentials — change the password after first login!
     public const string DefaultAdminEmail = "dens@restrosync.com";
     public const string DefaultAdminPassword = "admin123";
+
+    // Default manager credentials — change the password after first login!
+    public const string DefaultManagerEmail = "manager@restrosync.com";
+    public const string DefaultManagerPassword = "manager123";
 
     // Previous seed account removed so exactly one admin exists.
     private const string LegacyAdminEmail = "admin@restrosync.com";
@@ -61,6 +66,26 @@ public static class DbInitializer
             if (result.Succeeded)
             {
                 await userManager.AddToRoleAsync(admin, AdminRole);
+            }
+        }
+
+        // Seed the default manager account (only if it doesn't already exist).
+        var manager = await FindByEmailAsync(userManager, DefaultManagerEmail);
+        if (manager is null)
+        {
+            manager = new ApplicationUser
+            {
+                UserName = DefaultManagerEmail,
+                Email = DefaultManagerEmail,
+                EmailConfirmed = true,
+                FullName = "Restaurant Manager",
+                IsActive = true
+            };
+
+            var result = await userManager.CreateAsync(manager, DefaultManagerPassword);
+            if (result.Succeeded)
+            {
+                await userManager.AddToRoleAsync(manager, ManagerRole);
             }
         }
 
