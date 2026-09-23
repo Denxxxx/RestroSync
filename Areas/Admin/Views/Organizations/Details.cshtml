@@ -1,0 +1,105 @@
+@model RestroSync.Models.Organization
+@{
+    ViewData["Title"] = Model.OrgName;
+    ViewData["ActiveMenu"] = "Organizations";
+
+    var activeBranches = Model.Restaurants.Count(r => r.Status == "Active");
+    var owners = Model.Members.Where(m => m.Role == "Owner").ToList();
+
+    string Badge(string status) => status switch
+    {
+        "Active" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+        "Suspended" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+        "Cancelled" => "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+        _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+    };
+}
+
+@await Html.PartialAsync("_Toast")
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <a asp-area="Admin" asp-controller="Organizations" asp-action="Index" class="inline-flex items-center gap-1 text-sm font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
+            Back to organizations
+        </a>
+        <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">@Model.OrgName</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@Model.Slug · Created @Model.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</p>
+    </div>
+    @if (Model.Status is "Active" or "Suspended")
+    {
+        <form method="post" asp-area="Admin" asp-controller="Organizations" asp-action="ToggleStatus" asp-route-id="@Model.OrgId"
+              data-confirm="@(Model.Status == "Active" ? $"Suspend \"{Model.OrgName}\"? Staff will be blocked until you reactivate." : $"Reactivate \"{Model.OrgName}\"?")"
+              data-confirm-ok="@(Model.Status == "Active" ? "Suspend" : "Reactivate")">
+            <button type="submit"
+                    class="rounded-lg px-4 py-2.5 text-sm font-medium transition @(Model.Status == "Active" ? "bg-rose-600 text-white hover:bg-rose-500" : "bg-emerald-600 text-white hover:bg-emerald-500")">
+                @(Model.Status == "Active" ? "Suspend organization" : "Reactivate organization")
+            </button>
+        </form>
+    }
+</div>
+
+<!-- Summary -->
+<div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Status</p>
+        <p class="mt-2"><span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold @Badge(Model.Status)">@Model.Status</span></p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Plan</p>
+        <p class="mt-2 text-xl font-bold tracking-tight text-slate-900 dark:text-white">@Model.Plan <span class="text-sm font-semibold text-slate-400">· @Model.BillingCycle</span></p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Branches</p>
+        <p class="mt-2 text-xl font-bold tracking-tight text-slate-900 dark:text-white">@activeBranches <span class="text-sm font-semibold text-slate-400">/ @Model.BranchLimit active</span></p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Subscription</p>
+        <p class="mt-2 text-xl font-bold tracking-tight text-slate-900 dark:text-white">@(string.IsNullOrEmpty(Model.SubscriptionStatus) ? "—" : Model.SubscriptionStatus)</p>
+        <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            @(Model.CurrentPeriodEnd.HasValue ? $"Renews {Model.CurrentPeriodEnd.Value.ToLocalTime():MMM d, yyyy}" : "—")
+        </p>
+    </div>
+</div>
+
+<!-- Branches + owners -->
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Branches</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">@Model.Restaurants.Count total</p>
+        </div>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+            @foreach (var r in Model.Restaurants)
+            {
+                <li class="flex items-center justify-between gap-3 px-5 py-3">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-slate-800 dark:text-slate-100">@r.RestaurantName</p>
+                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">@r.Address</p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @Badge(r.Status)">@r.Status</span>
+                </li>
+            }
+        </ul>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Owners &amp; members</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">@Model.Members.Count organisation member(s)</p>
+        </div>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+            @foreach (var m in Model.Members)
+            {
+                <li class="flex items-center justify-between gap-3 px-5 py-3">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-slate-800 dark:text-slate-100">@m.User.FullName</p>
+                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">@m.User.Email</p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">@m.Role</span>
+                </li>
+            }
+        </ul>
+    </div>
+</div>

@@ -1,0 +1,234 @@
+@{
+    ViewData["Title"] = "Billing";
+    ViewData["ActiveMenu"] = "billing";
+
+    var plans = (List<SubscriptionPlan>)ViewData["Plans"]!;
+    var subscriptions = (List<Subscription>)ViewData["Subscriptions"]!;
+    var invoices = (List<Invoice>)ViewData["Invoices"]!;
+    var payments = (List<Payment>)ViewData["Payments"]!;
+    var covered = (Dictionary<int, int>)ViewData["Covered"]!;
+    var active = (int)ViewData["ActiveSubscriptions"]!;
+    var mrr = (decimal)ViewData["Mrr"]!;
+    var total = (decimal)ViewData["TotalCollected"]!;
+
+    string Money(decimal v) => "₱" + v.ToString("N2");
+    string Badge(string status)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["active"] = "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400",
+            ["trialing"] = "bg-sky-100 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400",
+            ["incomplete"] = "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
+            ["past_due"] = "bg-orange-100 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400",
+            ["canceled"] = "bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400",
+            ["unpaid"] = "bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400",
+            ["paid"] = "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400",
+            ["open"] = "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
+            ["draft"] = "bg-slate-100 text-slate-600 dark:bg-slate-500/10 dark:text-slate-400",
+            ["void"] = "bg-slate-100 text-slate-500 dark:bg-slate-500/10 dark:text-slate-500",
+            ["uncollectible"] = "bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400",
+        };
+        map.TryGetValue(status ?? "", out var cls);
+        cls ??= "bg-slate-100 text-slate-600 dark:bg-slate-500/10 dark:text-slate-400";
+        return $"<span class=\"inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium {cls}\">{System.Net.WebUtility.HtmlEncode(status ?? "")}</span>";
+    }
+}
+
+@await Html.PartialAsync("_Toast")
+
+<div class="mb-8">
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Billing &amp; Subscriptions</h1>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Plan catalogue, owner subscriptions, invoices and payments.</p>
+</div>
+
+<!-- KPI cards -->
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Active subscriptions</p>
+        <p class="mt-2 text-3xl font-bold text-slate-900 dark:text-white">@active</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Monthly recurring revenue</p>
+        <p class="mt-2 text-3xl font-bold text-emerald-600 dark:text-emerald-400">@Money(mrr)</p>
+        <p class="mt-1 text-xs text-slate-400">annual plans annualised to monthly</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total collected</p>
+        <p class="mt-2 text-3xl font-bold text-emerald-600 dark:text-emerald-400">@Money(total)</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Payments</p>
+        <p class="mt-2 text-3xl font-bold text-slate-900 dark:text-white">@payments.Count(p => p.Status == "paid")</p>
+        <p class="mt-1 text-xs text-slate-400">of @payments.Count recorded</p>
+    </div>
+</div>
+
+<!-- Plan catalogue -->
+<div class="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Plan catalogue</h2>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">subscription plan plans with month/year prices</p>
+    <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="border-b border-slate-200 text-xs uppercase text-slate-400 dark:border-slate-700">
+                <tr>
+                    <th class="py-2 pr-4">Plan</th>
+                    <th class="py-2 pr-4">Branches</th>
+                    <th class="py-2 pr-4">Users</th>
+                    <th class="py-2 pr-4">Monthly</th>
+                    <th class="py-2 pr-4">Yearly</th>
+                    <th class="py-2">Status</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                @foreach (var plan in plans)
+                {
+                    var monthly = plan.Prices.FirstOrDefault(p => p.BillingInterval == "month");
+                    var yearly = plan.Prices.FirstOrDefault(p => p.BillingInterval == "year");
+                    <tr>
+                        <td class="py-3 pr-4 font-medium text-slate-800 dark:text-slate-100">@plan.PlanName</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@plan.MaxBranches</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@plan.MaxUsers</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(monthly != null ? Money(monthly.Price) : "—")</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(yearly != null ? Money(yearly.Price) : "—")</td>
+                        <td class="py-3">@Html.Raw(Badge(plan.Status))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Subscriptions -->
+<div class="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Owner subscriptions</h2>
+    <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="border-b border-slate-200 text-xs uppercase text-slate-400 dark:border-slate-700">
+                <tr>
+                    <th class="py-2 pr-4">Owner / Org</th>
+                    <th class="py-2 pr-4">Plan</th>
+                    <th class="py-2 pr-4">Interval</th>
+                    <th class="py-2 pr-4">Price</th>
+                    <th class="py-2 pr-4">Branches</th>
+                    <th class="py-2 pr-4">Status</th>
+                    <th class="py-2 pr-4">Period end</th>
+                    <th class="py-2">Stripe</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                @foreach (var sub in subscriptions)
+                {
+                    covered.TryGetValue(sub.SubscriptionId, out var branchCount);
+                    <tr>
+                        <td class="py-3 pr-4">
+                            <p class="font-medium text-slate-800 dark:text-slate-100">@(sub.Organization?.OrgName ?? "—")</p>
+                            <p class="text-xs text-slate-400">@(sub.Organization?.Slug ?? "")</p>
+                        </td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(sub.Price?.Plan?.PlanName ?? "—")</td>
+                        <td class="py-3 pr-4 capitalize text-slate-600 dark:text-slate-300">@(sub.Price?.BillingInterval ?? "—")</td>
+                        <td class="py-3 pr-4 font-medium text-slate-800 dark:text-slate-100">@(sub.Price != null ? Money(sub.Price.Price) : "—")</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@branchCount</td>
+                        <td class="py-3 pr-4">@Html.Raw(Badge(sub.Status))</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(sub.CurrentPeriodEnd?.ToString("MMM d, yyyy") ?? "—")</td>
+                        <td class="py-3 text-xs text-slate-400">@(string.IsNullOrWhiteSpace(sub.StripeSubscriptionId) ? "—" : sub.StripeSubscriptionId[..Math.Min(sub.StripeSubscriptionId.Length, 14)])</td>
+                    </tr>
+                }
+                @if (!subscriptions.Any())
+                {
+                    <tr><td colspan="8" class="py-6 text-center text-slate-400">No subscriptions yet.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Invoices -->
+<div class="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+    <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Invoices</h2>
+    </div>
+    <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="border-b border-slate-200 text-xs uppercase text-slate-400 dark:border-slate-700">
+                <tr>
+                    <th class="py-2 pr-4">Invoice</th>
+                    <th class="py-2 pr-4">Owner</th>
+                    <th class="py-2 pr-4">Period</th>
+                    <th class="py-2 pr-4">Subtotal</th>
+                    <th class="py-2 pr-4">Discount</th>
+                    <th class="py-2 pr-4">Total</th>
+                    <th class="py-2 pr-4">Status</th>
+                    <th class="py-2 pr-4">Paid</th>
+                    <th class="py-2">Receipt</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                @foreach (var inv in invoices)
+                {
+                    <tr>
+                        <td class="py-3 pr-4 font-medium text-slate-800 dark:text-slate-100">@inv.InvoiceNumber</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(inv.Subscription?.Organization?.OrgName ?? "—")</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@inv.BillingPeriod</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@Money(inv.Subtotal)</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@Money(inv.Discount)</td>
+                        <td class="py-3 pr-4 font-medium text-slate-800 dark:text-slate-100">@Money(inv.Total)</td>
+                        <td class="py-3 pr-4">@Html.Raw(Badge(inv.Status))</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(inv.PaidAt?.ToString("MMM d, yyyy") ?? "—")</td>
+                        <td class="py-3">
+                            @if (!string.IsNullOrWhiteSpace(inv.ReceiptUrl))
+                            {
+                                <a href="@inv.ReceiptUrl" target="_blank" rel="noopener" class="text-emerald-600 hover:underline dark:text-emerald-400">View</a>
+                            }
+                            else
+                            {
+                                <span class="text-slate-300 dark:text-slate-600">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!invoices.Any())
+                {
+                    <tr><td colspan="9" class="py-6 text-center text-slate-400">No invoices yet.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Payments -->
+<div class="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800/60">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Payments</h2>
+    <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="border-b border-slate-200 text-xs uppercase text-slate-400 dark:border-slate-700">
+                <tr>
+                    <th class="py-2 pr-4">Date</th>
+                    <th class="py-2 pr-4">Owner</th>
+                    <th class="py-2 pr-4">Invoice</th>
+                    <th class="py-2 pr-4">Amount</th>
+                    <th class="py-2 pr-4">Method</th>
+                    <th class="py-2 pr-4">Status</th>
+                    <th class="py-2">Reference</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                @foreach (var pay in payments)
+                {
+                    <tr>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@pay.PaidAt.ToString("MMM d, yyyy")</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(pay.Invoice?.Subscription?.Organization?.OrgName ?? "—")</td>
+                        <td class="py-3 pr-4 text-slate-600 dark:text-slate-300">@(pay.Invoice?.InvoiceNumber ?? "—")</td>
+                        <td class="py-3 pr-4 font-medium text-slate-800 dark:text-slate-100">@Money(pay.Amount)</td>
+                        <td class="py-3 pr-4 capitalize text-slate-600 dark:text-slate-300">@pay.PaymentMethod</td>
+                        <td class="py-3 pr-4">@Html.Raw(Badge(pay.Status))</td>
+                        <td class="py-3 text-xs text-slate-400">@(string.IsNullOrWhiteSpace(pay.TransactionReference) ? "—" : pay.TransactionReference)</td>
+                    </tr>
+                }
+                @if (!payments.Any())
+                {
+                    <tr><td colspan="7" class="py-6 text-center text-slate-400">No payments yet.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

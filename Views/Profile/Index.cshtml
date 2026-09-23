@@ -1,0 +1,250 @@
+@model RestroSync.Models.ViewModels.ProfileViewModel
+@{
+    ViewData["Title"] = "My profile";
+    ViewData["ActiveMenu"] = "Profile";
+
+    // Render inside the layout of the area this account works in (so the sidebar stays put);
+    // the public layout is only used for an account with no membership at all.
+    Layout = ViewData["ProfileLayout"] as string ?? "_PublicLayout";
+    var toastPartial = ViewData["ProfileToast"] as string;
+
+    var nameParts = Model.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var initials = nameParts.Length switch
+    {
+        0 => "?",
+        1 => nameParts[0][..1].ToUpperInvariant(),
+        _ => string.Concat(nameParts[0][..1], nameParts[^1][..1]).ToUpperInvariant()
+    };
+
+    var inputClass = "w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
+    var labelClass = "mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300";
+}
+
+@if (!string.IsNullOrWhiteSpace(toastPartial))
+{
+    @await Html.PartialAsync(toastPartial)
+}
+
+<div class="mx-auto max-w-5xl">
+    <!-- Header -->
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">My profile</h1>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Your account details, photo and password</p>
+        </div>
+        <span class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold @(Model.IsActive ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400" : "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400")">
+            <span class="h-1.5 w-1.5 rounded-full @(Model.IsActive ? "bg-emerald-500" : "bg-rose-500")"></span>
+            @(Model.IsActive ? "Active account" : "Deactivated")
+        </span>
+    </div>
+
+    <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+
+        <!-- Photo -->
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            @{
+                var hasPicture = !string.IsNullOrWhiteSpace(Model.ProfilePictureUrl);
+            }
+            <div class="flex flex-col items-center text-center">
+                @* Both slots are always rendered and exactly one of them is visible: the page script
+                   swaps them when a file is chosen, so the chosen image is previewed before saving. *@
+                <img id="profile-avatar" src="@(hasPicture ? Model.ProfilePictureUrl : null)" alt="@Model.FullName"
+                     class="h-24 w-24 rounded-full object-cover shadow-sm sm:h-28 sm:w-28 @(hasPicture ? "" : "hidden")" />
+                <span id="profile-avatar-initials" class="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-3xl font-bold text-white sm:h-28 sm:w-28 @(hasPicture ? "hidden" : "")">@initials</span>
+                <p class="mt-3 text-base font-semibold text-slate-900 dark:text-white">@Model.FullName</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500">@Model.RoleLabel</p>
+                <p id="picture-preview-note" class="mt-3 hidden rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                    Preview — press "Save photo" to keep it
+                </p>
+            </div>
+
+            @if (Model.PictureUploadProblem is not null)
+            {
+                <p class="mt-5 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                    @Model.PictureUploadProblem
+                </p>
+            }
+            else if (Model.CanUploadPicture)
+            {
+                <form method="post" asp-area="" asp-controller="Profile" asp-action="Picture" enctype="multipart/form-data"
+                      class="mt-5 space-y-3" data-validate>
+                    <label for="picture" class="@labelClass">@(hasPicture ? "Change photo" : "Add a photo")</label>
+                    <input id="picture" name="picture" type="file" required accept="image/png,image/jpeg,image/webp"
+                           class="block w-full cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300" />
+                    <button type="submit"
+                            class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                        Save photo
+                    </button>
+                    <p class="text-center text-xs text-slate-400 dark:text-slate-500">JPG, PNG or WebP up to 5 MB — cropped square for you.</p>
+                </form>
+            }
+
+            @if (hasPicture && Model.CanUploadPicture)
+            {
+                <form method="post" asp-area="" asp-controller="Profile" asp-action="RemovePicture" class="mt-3"
+                      data-confirm="Remove your profile picture? It is deleted from Cloudinary too, and your initials will be shown instead."
+                      data-confirm-ok="Remove photo">
+                    <button type="submit" id="remove-photo-button"
+                            class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                        </svg>
+                        Remove photo
+                    </button>
+                </form>
+            }
+        </div>
+
+        <!-- Details + password -->
+        <div class="space-y-6 lg:col-span-2">
+
+            <!-- Basic information -->
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Basic information</h2>
+                <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="min-w-0">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Full name</dt>
+                        <dd class="mt-1 truncate text-sm font-medium text-slate-800 dark:text-slate-100">@Model.FullName</dd>
+                    </div>
+                    <div class="min-w-0">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Email</dt>
+                        <dd class="mt-1 truncate text-sm font-medium text-slate-800 dark:text-slate-100">@Model.Email</dd>
+                    </div>
+                    <div class="min-w-0">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Role</dt>
+                        <dd class="mt-1 text-sm font-medium text-slate-800 dark:text-slate-100">@Model.RoleLabel</dd>
+                    </div>
+                    <div class="min-w-0">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Assigned to</dt>
+                        <dd class="mt-1 text-sm font-medium text-slate-800 dark:text-slate-100">@(Model.MembershipSummary ?? "—")</dd>
+                    </div>
+                    <div class="min-w-0">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Member since</dt>
+                        <dd class="mt-1 text-sm font-medium text-slate-800 dark:text-slate-100">@Model.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</dd>
+                    </div>
+                    <div class="min-w-0">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Password changed</dt>
+                        <dd class="mt-1 text-sm font-medium text-slate-800 dark:text-slate-100">
+                            @(Model.PasswordChangedAt.HasValue ? Model.PasswordChangedAt.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt") : "Never — still the original one")
+                        </dd>
+                    </div>
+                </dl>
+                <p class="mt-4 text-xs text-slate-400 dark:text-slate-500">
+                    Your name, email and role are managed by the owner or the platform admin.
+                </p>
+            </div>
+
+            <!-- Password -->
+            <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Password</h2>
+
+                @if (!Model.CanChangePassword)
+                {
+                    <div class="mt-4 flex items-start gap-3 rounded-lg bg-amber-50 px-4 py-3 dark:bg-amber-500/10">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                        </svg>
+                        <div>
+                            <p class="text-sm font-semibold text-amber-800 dark:text-amber-300">Your one password change has been used</p>
+                            <p class="mt-0.5 text-xs text-amber-700 dark:text-amber-300/90">
+                                Staff accounts can change their own password once. Ask your manager or the owner to reset it if you need a new one.
+                            </p>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                        @(Model.UnlimitedPasswordChanges
+                            ? "Change your password whenever you need to."
+                            : "Staff accounts can change their own password once — use it carefully.")
+                    </p>
+
+                    <form method="post" asp-area="" asp-controller="Profile" asp-action="Password"
+                          class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2" data-validate>
+                        <div class="sm:col-span-2">
+                            <label for="currentPassword" class="@labelClass">Current password <span class="text-rose-500">*</span></label>
+                            <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required
+                                   placeholder="••••••••" class="@inputClass" />
+                        </div>
+                        <div>
+                            <label for="newPassword" class="@labelClass">New password <span class="text-rose-500">*</span></label>
+                            <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" required minlength="8"
+                                   data-password placeholder="••••••••" class="@inputClass" />
+                        </div>
+                        <div>
+                            <label for="confirmPassword" class="@labelClass">Confirm new password <span class="text-rose-500">*</span></label>
+                            <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8"
+                                   data-password-confirm placeholder="••••••••" class="@inputClass" />
+                        </div>
+                        @* No form-level "passwords don't match" paragraph here: live-filter.js mirrors the
+                           confirmation's validation message into the inline span under that field, so a
+                           second message would just duplicate it. *@
+                        <p class="text-xs text-slate-400 sm:col-span-2 dark:text-slate-500">
+                            At least 8 characters, including a letter and a number.
+                        </p>
+                        <button type="submit"
+                                class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 sm:col-span-2">
+                            Change password
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Live preview of a chosen photo. Plain inline script (NOT @section Scripts) on purpose: this page
+   can also render with the public layout, which has no Scripts section, and that would throw.
+   Nothing is uploaded here — the object URL is local to the browser, and the server does the real
+   validation/upload when the form is posted. *@
+<script>
+    (function () {
+        var input = document.getElementById('picture');
+        if (!input) return;
+
+        var avatar = document.getElementById('profile-avatar');
+        var initials = document.getElementById('profile-avatar-initials');
+        var note = document.getElementById('picture-preview-note');
+        var previewUrl = null;
+
+        function dropPreview() {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = null;
+            }
+            if (note) note.classList.add('hidden');
+        }
+
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            dropPreview();
+
+            // The file dialog can be switched to "All files"; anything that is not an image never
+            // becomes a preview and is refused by the server with a toast.
+            if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
+
+            previewUrl = URL.createObjectURL(file);
+
+            if (avatar) {
+                avatar.src = previewUrl;
+                avatar.classList.remove('hidden');
+            }
+            if (initials) initials.classList.add('hidden');
+            if (note) note.classList.remove('hidden');
+
+            // Mirror the preview into the sidebar avatar as well, so the user sees exactly where
+            // the photo they picked is going to appear.
+            Array.prototype.forEach.call(document.querySelectorAll('[data-profile-avatar]'), function (img) {
+                img.src = previewUrl;
+                img.classList.remove('hidden');
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('[data-profile-initials]'), function (span) {
+                span.classList.add('hidden');
+            });
+        });
+
+        // Leaving the page throws the preview away with it — a pagehide happens on submit too.
+        window.addEventListener('pagehide', dropPreview);
+    })();
+</script>

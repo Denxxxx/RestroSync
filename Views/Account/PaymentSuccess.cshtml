@@ -1,0 +1,48 @@
+@{
+    ViewData["Title"] = "Payment successful";
+    Layout = "_PublicLayout";
+    var isDemo = ViewData["Demo"] is true;
+    var setupMsg = ViewData["SetupMessage"]?.ToString();
+}
+
+<section class="bg-slate-50">
+    <div class="mx-auto max-w-xl px-4 py-20 sm:px-6">
+        <div class="overflow-hidden rounded-2xl bg-white text-center shadow-sm">
+            <div class="px-8 pt-10">
+                <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-8 w-8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </span>
+                <h1 class="mt-6 text-2xl font-bold tracking-tight text-slate-900">Payment successful!</h1>
+                <p class="mt-2 text-slate-500">
+                    Your organisation has been activated. Sign in with the email and password you just created
+                    to set up your branches and invite your team.
+                </p>
+
+                @if (!string.IsNullOrWhiteSpace(setupMsg))
+                {
+                    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-700">@setupMsg</div>
+                }
+            </div>
+
+            <div class="mt-8 border-t border-slate-100 bg-slate-50 px-8 py-6">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a asp-area="Owner" asp-controller="Dashboard" asp-action="Index"
+                       class="inline-block w-full rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                        Go to my dashboard
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="RestroSync" asp-action="Login"
+                       class="inline-block w-full rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                        Sign in to RestroSync
+                    </a>
+                }
+                <p class="mt-4 text-xs text-slate-400">
+                    Need help? <a asp-controller="Home" asp-action="Index" class="font-semibold text-emerald-600 hover:text-emerald-500">Back to home</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</section>

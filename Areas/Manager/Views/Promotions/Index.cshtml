@@ -1,42 +1,355 @@
+@model RestroSync.Models.ViewModels.ManagerPromotionsViewModel
 @{
     ViewData["Title"] = "Manage promotions";
     ViewData["ActiveMenu"] = "Promotions";
+
+    var activeCount = Model.Promotions.Count(p => p.Schedule == "Active");
 }
+
+@await Html.PartialAsync("_Toast")
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage promotions</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Create and schedule offers, discounts and deals</p>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @activeCount running now of @Model.Promotions.Count
+        </p>
     </div>
-    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3 w-3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Static preview
-    </span>
+    <button type="button" data-add-promo-open
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        Add promotion
+    </button>
 </div>
 
-<!-- Placeholder card -->
-<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-    <div class="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-12">
-        <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-8 w-8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3zM6 6h.008v.008H6V6z" />
-            </svg>
-        </span>
-        <div class="max-w-md">
-            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Promotions</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">This section is a static placeholder for now. It will let you plan promotions that fill seats on quiet nights and reward regulars.</p>
+<!-- Panel -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800"
+             data-live-filter data-target="#promotions-table">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </span>
+                <input type="text" data-live-search placeholder="Search promotions…"
+                       class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select data-live-field="schedule" aria-label="Filter by schedule"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All schedules</option>
+                <option value="Active">Running now</option>
+                <option value="Scheduled">Scheduled</option>
+                <option value="Expired">Expired</option>
+                <option value="Inactive">Deactivated</option>
+            </select>
+            <select data-live-field="discount" aria-label="Filter by discount type"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All discount types</option>
+                <option value="Percent">Percent</option>
+                <option value="Fixed">Fixed amount</option>
+            </select>
+            <button type="button" data-live-clear
+                    class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+                Clear
+            </button>
+            <span class="text-xs text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Discounts</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Happy hour</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Combo deals</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Promo calendar</span>
+
+        <div class="overflow-x-auto">
+            <table id="promotions-table" class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Promotion</th>
+                        <th class="px-5 py-3 font-semibold">Discount</th>
+                        <th class="px-5 py-3 font-semibold">Applies to</th>
+                        <th class="px-5 py-3 font-semibold">Schedule</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var p in Model.Promotions)
+                    {
+                        var scheduleClass = p.Schedule switch
+                        {
+                            "Active" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                            "Scheduled" => "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400",
+                            "Expired" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+                            _ => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                        };
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                            data-live-row
+                            data-search="@p.PromotionName @p.Code @p.Description @p.MenuItemName"
+                            data-schedule="@p.Schedule"
+                            data-discount="@p.DiscountType">
+                            <td class="px-5 py-3">
+                                <p class="font-semibold text-slate-800 dark:text-slate-100">@p.PromotionName</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">
+                                    @if (!string.IsNullOrWhiteSpace(p.Code))
+                                    {
+                                        <span class="mr-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">@p.Code</span>
+                                    }
+                                    @p.Description
+                                </p>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="font-semibold text-slate-800 dark:text-slate-100">
+                                    @(p.DiscountType == "Percent" ? $"{p.DiscountValue:0.##}%" : $"₱{p.DiscountValue:N2}")
+                                </span>
+                                @if (p.MinOrderAmount > 0)
+                                {
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">min ₱@p.MinOrderAmount.ToString("N2")</p>
+                                }
+                            </td>
+                            <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@(string.IsNullOrWhiteSpace(p.MenuItemName) ? "Whole menu" : p.MenuItemName)</td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @scheduleClass">@p.Schedule</span>
+                                @if (p.StartDate.HasValue || p.EndDate.HasValue)
+                                {
+                                    <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                                        @(p.StartDate?.ToLocalTime().ToString("MMM d") ?? "now") → @(p.EndDate?.ToLocalTime().ToString("MMM d, yyyy") ?? "open")
+                                    </p>
+                                }
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">@p.Status</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    <button type="button"
+                                            data-edit-promo="@p.PromotionId"
+                                            data-name="@p.PromotionName"
+                                            data-code="@p.Code"
+                                            data-description="@p.Description"
+                                            data-discount-type="@p.DiscountType"
+                                            data-discount-value="@p.DiscountValue.ToString("0.##")"
+                                            data-min-order="@p.MinOrderAmount.ToString("0.##")"
+                                            data-menu-item-id="@(p.MenuItemId?.ToString() ?? "")"
+                                            data-start="@(p.StartDate?.ToString("yyyy-MM-dd"))"
+                                            data-end="@(p.EndDate?.ToString("yyyy-MM-dd"))"
+                                            data-status="@p.Status"
+                                            data-tooltip="Edit promotion"
+                                            aria-label="Edit @p.PromotionName"
+                                            class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                                        </svg>
+                                    </button>
+
+                                    @if (p.Status == "Active")
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Promotions" asp-action="ToggleStatus" asp-route-id="@p.PromotionId"
+                                              data-confirm="Deactivate @p.PromotionName? It will stop applying immediately."
+                                              data-confirm-ok="Deactivate">
+                                            <button type="submit" data-tooltip="Deactivate" aria-label="Deactivate @p.PromotionName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Promotions" asp-action="ToggleStatus" asp-route-id="@p.PromotionId">
+                                            <button type="submit" data-tooltip="Activate" aria-label="Activate @p.PromotionName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    <tr data-live-empty class="hidden">
+                        <td colspan="6" class="px-5 py-8 text-center text-sm text-slate-400">No promotions match your filters.</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-        <a asp-area="Manager" asp-controller="Dashboard" asp-action="Index" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-            Back to Manager Overview
-        </a>
+
+        @await Html.PartialAsync("_TablePager", 10)
+
+        @if (Model.Promotions.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No promotions yet.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Create a percentage or fixed discount and schedule when it runs.</p>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Create / edit promotion dialog -->
+<div id="promo-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="promo-modal-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-promo-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="promo-modal-title" class="text-base font-semibold text-slate-900 dark:text-white">Add promotion</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Discounts apply to the whole menu unless you target a single item.</p>
+            </div>
+            <button type="button" data-promo-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="promo-form" method="post" asp-area="Manager" asp-controller="Promotions" asp-action="Create" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="sm:col-span-2">
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Promotion name</label>
+                    <input name="promotionName" required maxlength="150" placeholder="e.g. Weekend 10% off"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Code (optional)</label>
+                    <input name="code" maxlength="50" placeholder="WEEKEND10"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 font-mono text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Description</label>
+                <textarea name="description" rows="2" maxlength="500"
+                          class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Discount type</label>
+                    <select name="discountType"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        <option value="Percent">Percent (%)</option>
+                        <option value="Fixed">Fixed (₱)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Value</label>
+                    <input name="discountValue" type="number" min="0.01" step="0.01" required value="10"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Min order (₱)</label>
+                    <input name="minOrderAmount" type="number" min="0" step="0.01" value="0"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Applies to</label>
+                    <select name="menuItemId"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        <option value="">Whole menu</option>
+                        @foreach (var m in Model.MenuOptions)
+                        {
+                            <option value="@m.Id">@m.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Starts</label>
+                    <input name="startDate" type="date"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Ends</label>
+                    <input name="endDate" type="date"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+
+            <div id="promo-status-block" class="hidden">
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Status</label>
+                <select name="status"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-promo-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Save promotion
+                </button>
+            </div>
+        </form>
     </div>
 </div>
+
+<script>
+    (function () {
+        var modal = document.getElementById('promo-modal');
+        var form = document.getElementById('promo-form');
+        var title = document.getElementById('promo-modal-title');
+        var statusBlock = document.getElementById('promo-status-block');
+
+        var createAction = form.getAttribute('action');
+        var editAction = createAction.replace(/\/Create$/, '/Edit');
+
+        function show() {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+        function close() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+
+        function openAdd() {
+            form.reset();
+            form.setAttribute('action', createAction);
+            form.querySelector('[name="id"]').value = '';
+            title.textContent = 'Add promotion';
+            statusBlock.classList.add('hidden');
+            show();
+            form.querySelector('[name="promotionName"]').focus();
+        }
+
+        function openEdit(btn) {
+            form.reset();
+            form.setAttribute('action', editAction);
+            form.querySelector('[name="id"]').value = btn.getAttribute('data-edit-promo');
+            form.querySelector('[name="promotionName"]').value = btn.getAttribute('data-name') || '';
+            form.querySelector('[name="code"]').value = btn.getAttribute('data-code') || '';
+            form.querySelector('[name="description"]').value = btn.getAttribute('data-description') || '';
+            form.querySelector('[name="discountType"]').value = btn.getAttribute('data-discount-type') || 'Percent';
+            form.querySelector('[name="discountValue"]').value = btn.getAttribute('data-discount-value') || '0';
+            form.querySelector('[name="minOrderAmount"]').value = btn.getAttribute('data-min-order') || '0';
+            form.querySelector('[name="menuItemId"]').value = btn.getAttribute('data-menu-item-id') || '';
+            form.querySelector('[name="startDate"]').value = btn.getAttribute('data-start') || '';
+            form.querySelector('[name="endDate"]').value = btn.getAttribute('data-end') || '';
+            form.querySelector('[name="status"]').value = btn.getAttribute('data-status') || 'Active';
+            title.textContent = 'Edit promotion';
+            statusBlock.classList.remove('hidden');
+            show();
+            form.querySelector('[name="promotionName"]').focus();
+        }
+
+        document.addEventListener('click', function (e) {
+            var el = e.target;
+            if (el.closest('[data-add-promo-open]')) { openAdd(); return; }
+            if (el.closest('[data-promo-close]')) { close(); return; }
+            var editBtn = el.closest('[data-edit-promo]');
+            if (editBtn) openEdit(editBtn);
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) close();
+        });
+    })();
+</script>

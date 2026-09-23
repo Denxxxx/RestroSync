@@ -1,0 +1,359 @@
+@model RestroSync.Models.ViewModels.ManagerEmployeesViewModel
+@{
+    ViewData["Title"] = "Manage employees";
+    ViewData["ActiveMenu"] = "Employees";
+
+    var activeCount = Model.Employees.Count(e => e.IsActive);
+    var inactiveCount = Model.Employees.Count - activeCount;
+}
+
+@await Html.PartialAsync("_Toast")
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage employees</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @activeCount active,@inactiveCount deactivated
+        </p>
+    </div>
+    <button type="button" data-add-employee-open
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        Add employee
+    </button>
+</div>
+
+<!-- Panel -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800"
+             data-live-filter data-target="#employees-table">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </span>
+                <input type="text" data-live-search placeholder="Search by name, email or role…"
+                       class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select data-live-field="role" aria-label="Filter by role"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All roles</option>
+                @foreach (var r in Model.Roles)
+                {
+                    <option value="@r">@r</option>
+                }
+            </select>
+            <select data-live-field="status" aria-label="Filter by status"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Deactivated</option>
+            </select>
+            <button type="button" data-live-clear
+                    class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+                Clear
+            </button>
+            <span class="text-xs text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table id="employees-table" class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Employee</th>
+                        <th class="px-5 py-3 font-semibold">Role</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 font-semibold">Added</th>
+                        <th class="px-5 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var e in Model.Employees)
+                    {
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                            data-live-row
+                            data-search="@e.FullName @e.Email @e.Role"
+                            data-role="@e.Role"
+                            data-status="@(e.IsActive ? "active" : "inactive")">
+                            <td class="px-5 py-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-xs font-bold text-white">
+                                        @(string.IsNullOrWhiteSpace(e.FullName) ? "?" : e.FullName.Trim()[..1].ToUpperInvariant())
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-slate-800 dark:text-slate-100">@e.FullName</p>
+                                        <p class="text-xs text-slate-400 dark:text-slate-500">@e.Email</p>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">@e.Role</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @(e.IsActive ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400")">@(e.IsActive ? "Active" : "Deactivated")</span>
+                            </td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@e.AddedAt.ToLocalTime().ToString("MMM d, yyyy")</td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    <button type="button"
+                                            data-edit-employee="@e.ResMemberId"
+                                            data-first-name="@e.FirstName"
+                                            data-last-name="@e.LastName"
+                                            data-role="@e.Role"
+                                            data-email="@e.Email"
+                                            data-tooltip="Edit employee"
+                                            aria-label="Edit @e.FullName"
+                                            class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                                        </svg>
+                                    </button>
+
+                                    @if (e.IsActive)
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Employees" asp-action="ToggleStatus" asp-route-id="@e.ResMemberId"
+                                              data-confirm="Deactivate @e.FullName? They won't be able to sign in until reactivated. Their record is kept."
+                                              data-confirm-ok="Deactivate">
+                                            <button type="submit" data-tooltip="Deactivate" aria-label="Deactivate @e.FullName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Employees" asp-action="ToggleStatus" asp-route-id="@e.ResMemberId"
+                                              data-confirm="Reactivate @e.FullName? They will be able to sign in again."
+                                              data-confirm-ok="Reactivate">
+                                            <button type="submit" data-tooltip="Reactivate" aria-label="Reactivate @e.FullName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    <tr data-live-empty class="hidden">
+                        <td colspan="5" class="px-5 py-8 text-center text-sm text-slate-400">No employees match your filters.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        @await Html.PartialAsync("_TablePager", 10)
+
+        @if (Model.Employees.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No employees on this branch yet.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Use “Add employee” to give someone access to @Model.Restaurant.RestaurantName.</p>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Add employee modal -->
+<div id="add-employee-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="add-employee-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-add-employee-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="add-employee-title" class="text-base font-semibold text-slate-900 dark:text-white">Add employee</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    New employees are linked to <span class="font-semibold text-slate-700 dark:text-slate-200">@Model.Restaurant.RestaurantName</span>.
+                </p>
+            </div>
+            <button type="button" data-add-employee-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form method="post" asp-area="Manager" asp-controller="Employees" asp-action="Add" class="mt-5 space-y-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">First name</label>
+                    <input name="firstName" required maxlength="100"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Last name</label>
+                    <input name="lastName" required maxlength="100"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Email address</label>
+                    <input name="email" type="email" required placeholder="staff@yourcompany.com"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Role</label>
+                    <select name="role" required
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        @foreach (var r in Model.Roles)
+                        {
+                            <option value="@r">@r</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Temporary password</label>
+                    <input name="password" type="password" required minlength="8" data-password placeholder="At least 8 characters with a number"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Confirm password</label>
+                    <input name="confirmPassword" type="password" required minlength="8" data-password-confirm placeholder="Re-enter the password"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    <p data-password-error class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400">Passwords don't match.</p>
+                </div>
+            </div>
+
+            <div class="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
+                If someone already has a RestroSync account, the same email is reused and only a new branch membership is added.
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-add-employee-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Add employee
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit employee modal -->
+<div id="edit-employee-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="edit-employee-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-edit-employee-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="edit-employee-title" class="text-base font-semibold text-slate-900 dark:text-white">Edit employee</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    Update <span id="edit-employee-email" class="font-semibold text-slate-700 dark:text-slate-200"></span> on @Model.Restaurant.RestaurantName.
+                </p>
+            </div>
+            <button type="button" data-edit-employee-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form method="post" asp-area="Manager" asp-controller="Employees" asp-action="Edit" id="edit-employee-form" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">First name</label>
+                    <input name="firstName" required maxlength="100"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Last name</label>
+                    <input name="lastName" required maxlength="100"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Role</label>
+                <select name="role" required
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                    @foreach (var r in Model.Roles)
+                    {
+                        <option value="@r">@r</option>
+                    }
+                </select>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">The sign-in email can't be changed — it identifies the account.</p>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-edit-employee-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Save changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var addModal = document.getElementById('add-employee-modal');
+        var editModal = document.getElementById('edit-employee-modal');
+        var editForm = document.getElementById('edit-employee-form');
+
+        function show(modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+        function close(modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+        function closeAdd() {
+            if (!addModal) return;
+            close(addModal);
+            var form = addModal.querySelector('form');
+            if (form) form.reset();
+        }
+        function openAdd() {
+            if (!addModal) return;
+            show(addModal);
+            var first = addModal.querySelector('input[name="firstName"]');
+            if (first) first.focus();
+        }
+        function openEdit(btn) {
+            if (!editModal || !editForm) return;
+            editForm.querySelector('[name="id"]').value = btn.getAttribute('data-edit-employee');
+            editForm.querySelector('[name="firstName"]').value = btn.getAttribute('data-first-name') || '';
+            editForm.querySelector('[name="lastName"]').value = btn.getAttribute('data-last-name') || '';
+            var roleField = editForm.querySelector('[name="role"]');
+            roleField.value = btn.getAttribute('data-role') || roleField.options[0].value;
+            var emailSlot = document.getElementById('edit-employee-email');
+            if (emailSlot) emailSlot.textContent = btn.getAttribute('data-email') || '';
+            show(editModal);
+            editForm.querySelector('[name="firstName"]').focus();
+        }
+
+        // Delegated: the edit buttons live in rows below this script.
+        document.addEventListener('click', function (e) {
+            var el = e.target;
+            if (el.closest('[data-add-employee-open]')) { openAdd(); return; }
+            if (el.closest('[data-add-employee-close]')) { closeAdd(); return; }
+            if (el.closest('[data-edit-employee-close]')) { if (editModal) close(editModal); return; }
+            var editBtn = el.closest('[data-edit-employee]');
+            if (editBtn) openEdit(editBtn);
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            if (addModal && !addModal.classList.contains('hidden')) closeAdd();
+            if (editModal && !editModal.classList.contains('hidden')) close(editModal);
+        });
+    })();
+</script>

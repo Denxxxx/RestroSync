@@ -1,14 +1,308 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using RestroSync.Data;
+using RestroSync.Services;
 
 namespace RestroSync.Areas.Manager.Controllers;
 
-[Authorize(Roles = "Manager")]
+[Authorize(Roles = "Manager,Owner")]
 [Area("Manager")]
 public class TablesController : Controller
 {
-    public IActionResult Index()
+    private readonly AppDbContext _db;
+    private readonly TenantService _tenant;
+
+    public TablesController(AppDbContext db, TenantService tenant)
     {
+        _db = db;
+        _tenant = tenant;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        var userId = _tenant.CurrentUserId;
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var restaurant = await _tenant.ResolveRestaurantAsync(userId.Value);
+        if (restaurant is null)
+        {
+            ViewData["HasRestaurant"] = false;
+            return View();
+        }
+
+        ViewData["Restaurant"] = restaurant;
+        ViewData["HasRestaurant"] = true;
+
+        var rid = restaurant.RestaurantId;
+
+        // Same reconciliation the cashier POS runs, so the floor plan and its available/occupied
+        // counters never disagree with what the till is willing to sell on.
+        await TableOccupancy.ReleaseStaleAsync(_db, rid, DateTime.UtcNow);
+
+        var tables = await _db.Tables.AsNoTracking()
+            .Where(t => t.RestaurantId == rid)
+            .OrderBy(t => t.TableNumber)
+            .ToListAsync();
+
+        var reservations = await _db.Reservations.AsNoTracking()
+            .Where(r => r.RestaurantId == rid)
+            .Include(r => r.ReservationTables).ThenInclude(rt => rt.Table)
+            .OrderByDescending(r => r.StartAt)
+            .Take(30)
+            .ToListAsync();
+
+        ViewData["Tables"] = tables;
+        ViewData["Reservations"] = reservations;
         return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddTable(string tableNumber, int capacity = 2)
+    {
+        var restaurant = await ResolveOrNullAsync();
+        if (restaurant is null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        tableNumber = RestroSync.Data.InputSanitizer.SanitizeText(tableNumber ?? "", 50);
+        if (string.IsNullOrWhiteSpace(tableNumber))
+        {
+            TempData["ErrorMessage"] = "Table number is required.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var exists = await _db.Tables.AnyAsync(t => t.RestaurantId == restaurant.RestaurantId && t.TableNumber == tableNumber);
+        if (exists)
+        {
+            TempData["ErrorMessage"] = $"Table \"{tableNumber}\" already exists.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        _db.Tables.Add(new Models.RestaurantTable
+        {
+            RestaurantId = restaurant.RestaurantId,
+            TableNumber = tableNumber,
+            Capacity = Math.Max(1, capacity),
+            Status = "Available"
+        });
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = $"Table {tableNumber} was added.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddReservation(string guestName, string? guestPhone, int partySize, int tableId, DateTime startAt, string? notes)
+    {
+        var userId = _tenant.CurrentUserId;
+        var restaurant = await ResolveOrNullAsync();
+        if (restaurant is null || userId is null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        guestName = RestroSync.Data.InputSanitizer.SanitizeText(guestName ?? "", 150);
+        guestPhone = string.IsNullOrWhiteSpace(guestPhone) ? null : RestroSync.Data.InputSanitizer.SanitizeText(guestPhone, 50);
+
+        if (string.IsNullOrWhiteSpace(guestName) || partySize < 1)
+        {
+            TempData["ErrorMessage"] = "Guest name and a valid party size are required.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var table = await _db.Tables.FirstOrDefaultAsync(t => t.TableId == tableId && t.RestaurantId == restaurant.RestaurantId);
+        if (table is null)
+        {
+            TempData["ErrorMessage"] = "Please choose a valid table.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // The party must fit around the table.
+        if (partySize > table.Capacity)
+        {
+            TempData["ErrorMessage"] = $"{table.TableNumber} only seats {table.Capacity} guest(s), so a party of {partySize} is too large. Please choose a larger table.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Browser sends local wall-clock time; store as UTC to stay consistent with the rest of the app.
+        // A booking occupies the table for two hours.
+        var startUtc = DateTime.SpecifyKind(startAt, DateTimeKind.Local).ToUniversalTime();
+        var endUtc = startUtc.AddHours(2);
+
+        // No booking may be taken for a slot that has already started (yesterday's date included).
+        if (ReservationPolicy.HasStarted(startUtc, DateTime.UtcNow))
+        {
+            TempData["ErrorMessage"] = ReservationPolicy.PastStartMessage(startUtc);
+            return RedirectToAction(nameof(Index));
+        }
+
+        // The same guest cannot hold two active reservations at the same date and time.
+        var guestNameKey = guestName.ToLower();
+        var duplicateGuest = await _db.Reservations.AnyAsync(r =>
+            r.RestaurantId == restaurant.RestaurantId
+            && (r.Status == "Confirmed" || r.Status == "Seated")
+            && r.StartAt == startUtc
+            && ((guestPhone != null && r.GuestPhone == guestPhone) || r.GuestName.ToLower() == guestNameKey));
+        if (duplicateGuest)
+        {
+            TempData["ErrorMessage"] = $"{guestName} already has a reservation at {startUtc.ToLocalTime():MMM d, h:mm tt}. Please pick a different date or time.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // The table must be free for the requested slot. Every booking occupies the table
+        // for two hours, so two bookings clash when one starts inside the other's window.
+        var slotOpensUtc = startUtc.AddHours(-2);
+        var tableTaken = await _db.ReservationTables.AnyAsync(rt =>
+            rt.TableId == table.TableId
+            && rt.Reservation.RestaurantId == restaurant.RestaurantId
+            && (rt.Reservation.Status == "Confirmed" || rt.Reservation.Status == "Seated")
+            && rt.Reservation.StartAt < endUtc
+            && rt.Reservation.StartAt > slotOpensUtc);
+        if (tableTaken)
+        {
+            TempData["ErrorMessage"] = $"{table.TableNumber} is already reserved for that time. Please choose another table or a different time.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var reservation = new Models.Reservation
+        {
+            RestaurantId = restaurant.RestaurantId,
+            UserId = userId.Value,
+            GuestName = guestName,
+            GuestPhone = guestPhone,
+            PartySize = partySize,
+            StartAt = startUtc,
+            EndAt = endUtc,
+            Status = "Confirmed",
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : RestroSync.Data.InputSanitizer.SanitizeText(notes, 500),
+            CreatedAt = DateTime.UtcNow
+        };
+        _db.Reservations.Add(reservation);
+        await _db.SaveChangesAsync();
+
+        _db.ReservationTables.Add(new Models.ReservationTable
+        {
+            ReservationId = reservation.ReservationId,
+            TableId = table.TableId,
+            RestaurantId = restaurant.RestaurantId
+        });
+        table.Status = "Reserved";
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = $"Reservation for {guestName} was booked on {table.TableNumber}.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Seats a confirmed reservation: marks it Seated and the table Occupied.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Seat(int id)
+    {
+        var restaurant = await ResolveOrNullAsync();
+        if (restaurant is null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        var reservation = await _db.Reservations
+            .Include(r => r.ReservationTables)
+            .FirstOrDefaultAsync(r => r.ReservationId == id && r.RestaurantId == restaurant.RestaurantId);
+        if (reservation is null)
+        {
+            TempData["ErrorMessage"] = "Reservation not found.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        reservation.Status = "Seated";
+        foreach (var rt in reservation.ReservationTables)
+        {
+            var table = await _db.Tables.FindAsync(rt.TableId);
+            if (table is not null)
+            {
+                table.Status = "Occupied";
+            }
+        }
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"{reservation.GuestName}'s party was seated.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Complete(int id)
+    {
+        var restaurant = await ResolveOrNullAsync();
+        if (restaurant is null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        var reservation = await _db.Reservations
+            .Include(r => r.ReservationTables)
+            .FirstOrDefaultAsync(r => r.ReservationId == id && r.RestaurantId == restaurant.RestaurantId);
+        if (reservation is null)
+        {
+            TempData["ErrorMessage"] = "Reservation not found.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        reservation.Status = "Completed";
+        foreach (var rt in reservation.ReservationTables)
+        {
+            var table = await _db.Tables.FindAsync(rt.TableId);
+            if (table is not null && table.Status == "Occupied")
+            {
+                table.Status = "Available";
+            }
+        }
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"Reservation for {reservation.GuestName} was completed.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(int id)
+    {
+        var restaurant = await ResolveOrNullAsync();
+        if (restaurant is null)
+        {
+            return RedirectToAction(nameof(Index));
+        }
+
+        var reservation = await _db.Reservations
+            .Include(r => r.ReservationTables)
+            .FirstOrDefaultAsync(r => r.ReservationId == id && r.RestaurantId == restaurant.RestaurantId);
+        if (reservation is null)
+        {
+            TempData["ErrorMessage"] = "Reservation not found.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        reservation.Status = "Cancelled";
+        foreach (var rt in reservation.ReservationTables)
+        {
+            var table = await _db.Tables.FindAsync(rt.TableId);
+            if (table is not null && table.Status == "Reserved")
+            {
+                table.Status = "Available";
+            }
+        }
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"Reservation for {reservation.GuestName} was cancelled.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<Models.Restaurant?> ResolveOrNullAsync()
+    {
+        var userId = _tenant.CurrentUserId;
+        return userId is null ? null : await _tenant.ResolveRestaurantAsync(userId.Value);
     }
 }

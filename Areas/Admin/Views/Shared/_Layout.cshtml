@@ -8,6 +8,14 @@
     <link rel="shortcut icon" href="~/favicon.ico" />
     <script src="~/js/theme.js" asp-append-version="true"></script>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @*
+        Icon-button tooltips ([data-tooltip]) are rendered by wwwroot/js/admin-layout.js as a
+        single position:fixed element instead of a CSS ::after pseudo-element. A pseudo-element
+        is laid out INSIDE its trigger, so on the right-most table column it stuck out past the
+        table edge and enlarged the scrollable area of the surrounding .overflow-x-auto wrapper —
+        which popped a horizontal scrollbar under the table on hover (and clipped labels at the
+        top of the container). A fixed element lives outside that container entirely.
+    *@
 </head>
 <body class="bg-[#f6f7f5] font-sans text-slate-800 antialiased dark:bg-slate-900 dark:text-slate-100" data-sidebar="closed">
 

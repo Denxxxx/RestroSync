@@ -1,0 +1,13 @@
+@*
+    The area layouts ask for "_Sidebar" by name, and MVC resolves a partial name relative to the page
+    being rendered — this page lives in /Views/Profile, so without this file the lookup would only
+    find /Views/Shared/_Sidebar.cshtml and the layout would fail ("partial view '_Sidebar' was not
+    found"). Forwarding to the area's own copy keeps ONE sidebar per area as the single source of
+    truth: the links, the role label and the profile block all stay exactly as they are inside the
+    area, and the profile page is only reachable at /Profile for every role.
+*@
+@{
+    var area = ViewData["ProfileArea"] as string ?? "Staff";
+}
+
+@await Html.PartialAsync($"/Areas/{area}/Views/Shared/_Sidebar.cshtml")

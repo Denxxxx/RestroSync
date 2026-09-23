@@ -1,42 +1,280 @@
+@model RestroSync.Models.ViewModels.ManagerSuppliersViewModel
 @{
     ViewData["Title"] = "Manage suppliers";
     ViewData["ActiveMenu"] = "Suppliers";
+
+    var activeCount = Model.Suppliers.Count(s => s.Status == "Active");
 }
+
+@await Html.PartialAsync("_Toast")
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage suppliers</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Maintain your suppliers and their terms</p>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @activeCount active supplier(s) of @Model.Suppliers.Count
+        </p>
     </div>
-    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3 w-3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Static preview
-    </span>
+    <button type="button" data-add-supplier-open
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        Add supplier
+    </button>
 </div>
 
-<!-- Placeholder card -->
-<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-    <div class="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-12">
-        <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-8 w-8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
-            </svg>
-        </span>
-        <div class="max-w-md">
-            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Suppliers</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">This section is a static placeholder for now. It will let you keep supplier details, contacts and terms up to date in one place.</p>
+<!-- Panel -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800"
+             data-live-filter data-target="#suppliers-table">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </span>
+                <input type="text" data-live-search placeholder="Search suppliers…"
+                       class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select data-live-field="status" aria-label="Filter by status"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All status</option>
+                <option value="Active">Active</option>
+                <option value="On hold">On hold</option>
+                <option value="Inactive">Inactive</option>
+            </select>
+            <button type="button" data-live-clear
+                    class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+                Clear
+            </button>
+            <span class="text-xs text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Supplier directory</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Contact details</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Lead times</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Status</span>
+
+        <div class="overflow-x-auto">
+            <table id="suppliers-table" class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Supplier</th>
+                        <th class="px-5 py-3 font-semibold">Contact</th>
+                        <th class="px-5 py-3 font-semibold">Purchase audit</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var s in Model.Suppliers)
+                    {
+                        var statusClass = s.Status switch
+                        {
+                            "Active" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                            "On hold" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+                            _ => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                        };
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                            data-live-row
+                            data-search="@s.SupplierName @s.ContactPerson @s.PhoneNumber"
+                            data-status="@s.Status">
+                            <td class="px-5 py-3">
+                                <p class="font-semibold text-slate-800 dark:text-slate-100">@s.SupplierName</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">Added @s.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</p>
+                            </td>
+                            <td class="px-5 py-3">
+                                <p class="text-slate-600 dark:text-slate-300">@(string.IsNullOrWhiteSpace(s.ContactPerson) ? "—" : s.ContactPerson)</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">@(string.IsNullOrWhiteSpace(s.PhoneNumber) ? "No phone" : s.PhoneNumber)</p>
+                            </td>
+                            <td class="px-5 py-3">
+                                @if (s.PurchaseCount == 0)
+                                {
+                                    <span class="text-xs text-slate-400 dark:text-slate-500">No purchases yet</span>
+                                }
+                                else
+                                {
+                                    <p class="text-slate-700 dark:text-slate-200">@s.PurchaseCount PO(s) · @($"₱{s.TotalPurchased:N2}")</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">Last @s.LastPurchaseAt?.ToLocalTime().ToString("MMM d, yyyy")</p>
+                                }
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@s.Status</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    <button type="button"
+                                            data-edit-supplier="@s.SupplierId"
+                                            data-name="@s.SupplierName"
+                                            data-contact="@s.ContactPerson"
+                                            data-phone="@s.PhoneNumber"
+                                            data-status="@s.Status"
+                                            data-tooltip="Edit supplier"
+                                            aria-label="Edit @s.SupplierName"
+                                            class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                                        </svg>
+                                    </button>
+
+                                    @if (s.Status == "Inactive")
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Suppliers" asp-action="ToggleStatus" asp-route-id="@s.SupplierId">
+                                            <button type="submit" data-tooltip="Reactivate" aria-label="Reactivate @s.SupplierName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Suppliers" asp-action="ToggleStatus" asp-route-id="@s.SupplierId"
+                                              data-confirm="Deactivate @s.SupplierName? Their purchase history is kept, but they can't be picked for new purchase orders."
+                                              data-confirm-ok="Deactivate">
+                                            <button type="submit" data-tooltip="Deactivate" aria-label="Deactivate @s.SupplierName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    <tr data-live-empty class="hidden">
+                        <td colspan="5" class="px-5 py-8 text-center text-sm text-slate-400">No suppliers match your filters.</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-        <a asp-area="Manager" asp-controller="Dashboard" asp-action="Index" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-            Back to Manager Overview
-        </a>
+
+        @await Html.PartialAsync("_TablePager", 10)
+
+        @if (Model.Suppliers.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No suppliers yet.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Add a supplier so you can raise purchase orders and track where stock comes from.</p>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Create / edit supplier dialog -->
+<div id="supplier-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="supplier-modal-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-supplier-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="supplier-modal-title" class="text-base font-semibold text-slate-900 dark:text-white">Add supplier</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Vendors you buy ingredients and supplies from.</p>
+            </div>
+            <button type="button" data-supplier-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="supplier-form" method="post" asp-area="Manager" asp-controller="Suppliers" asp-action="Create" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Supplier name</label>
+                <input name="supplierName" required maxlength="150" placeholder="e.g. Fresh Farms Trading"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Contact person</label>
+                    <input name="contactPerson" maxlength="150"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Phone number</label>
+                    <input name="phoneNumber" maxlength="50"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+
+            <div id="supplier-status-block" class="hidden">
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Status</label>
+                <select name="status"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                    @foreach (var st in Model.Statuses)
+                    {
+                        <option value="@st">@st</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-supplier-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Save supplier
+                </button>
+            </div>
+        </form>
     </div>
 </div>
+
+<script>
+    (function () {
+        var modal = document.getElementById('supplier-modal');
+        var form = document.getElementById('supplier-form');
+        var title = document.getElementById('supplier-modal-title');
+        var statusBlock = document.getElementById('supplier-status-block');
+
+        var createAction = form.getAttribute('action');
+        var editAction = createAction.replace(/\/Create$/, '/Edit');
+
+        function show() {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+        function close() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+
+        function openAdd() {
+            form.reset();
+            form.setAttribute('action', createAction);
+            form.querySelector('[name="id"]').value = '';
+            title.textContent = 'Add supplier';
+            statusBlock.classList.add('hidden');
+            show();
+            form.querySelector('[name="supplierName"]').focus();
+        }
+
+        function openEdit(btn) {
+            form.reset();
+            form.setAttribute('action', editAction);
+            form.querySelector('[name="id"]').value = btn.getAttribute('data-edit-supplier');
+            form.querySelector('[name="supplierName"]').value = btn.getAttribute('data-name') || '';
+            form.querySelector('[name="contactPerson"]').value = btn.getAttribute('data-contact') || '';
+            form.querySelector('[name="phoneNumber"]').value = btn.getAttribute('data-phone') || '';
+            form.querySelector('[name="status"]').value = btn.getAttribute('data-status') || 'Active';
+            title.textContent = 'Edit supplier';
+            statusBlock.classList.remove('hidden');
+            show();
+            form.querySelector('[name="supplierName"]').focus();
+        }
+
+        document.addEventListener('click', function (e) {
+            var el = e.target;
+            if (el.closest('[data-add-supplier-open]')) { openAdd(); return; }
+            if (el.closest('[data-supplier-close]')) { close(); return; }
+            var editBtn = el.closest('[data-edit-supplier]');
+            if (editBtn) openEdit(editBtn);
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) close();
+        });
+    })();
+</script>

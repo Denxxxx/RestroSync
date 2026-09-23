@@ -1,42 +1,769 @@
+@model RestroSync.Models.ViewModels.ManagerInventoryViewModel
 @{
     ViewData["Title"] = "Manage inventory";
     ViewData["ActiveMenu"] = "Inventory";
+
+    var activeCount = Model.Items.Count(i => i.Status == "Active");
+    var lowCount = Model.Items.Count(i => i.Level is "Low stock" or "Out of stock");
+    var expiringCount = Model.Items.Count(i => i.Level == "Expiring");
 }
+
+@await Html.PartialAsync("_Toast")
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manage inventory</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Keep stock levels healthy and avoid shortages</p>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @activeCount active item(s), @lowCount needing reorder, @expiringCount expiring
+        </p>
     </div>
-    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3 w-3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Static preview
-    </span>
+    <div class="flex items-center gap-2">
+        <form method="post" asp-area="Manager" asp-controller="Inventory" asp-action="RefreshExpiry">
+            <button type="submit"
+                    class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                Refresh expiry status
+            </button>
+        </form>
+        <button type="button" data-add-inventory-open
+                class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            Add inventory item
+        </button>
+    </div>
 </div>
 
-<!-- Placeholder card -->
-<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-    <div class="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-12">
-        <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-8 w-8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-            </svg>
-        </span>
-        <div class="max-w-md">
-            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Inventory</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">This section is a static placeholder for now. It will let you watch stock levels, spot reorder alerts and keep the kitchen fully supplied.</p>
+<div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300" role="note">
+    Stock is the sum of <strong>available, non-expired batches</strong>. Batches are created by confirming a receiving; use wastage here for spoilage, expiry and stock-count corrections.
+</div>
+
+<!-- Panel -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800"
+             data-live-filter data-target="#inventory-table">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </span>
+                <input type="text" data-live-search placeholder="Search inventory…"
+                       class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select data-live-field="level" aria-label="Filter by stock level"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All stock levels</option>
+                <option value="in stock">In stock</option>
+                <option value="low stock">Low stock</option>
+                <option value="out of stock">Out of stock</option>
+                <option value="expiring">Expiring / expired</option>
+            </select>
+            <select data-live-field="status" aria-label="Filter by status"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+            </select>
+            <button type="button" data-live-clear
+                    class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+                Clear
+            </button>
+            <span class="text-xs text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Stock levels</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Reorder alerts</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Batch tracking</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Stock adjustments</span>
+
+        <div class="overflow-x-auto">
+            <table id="inventory-table" class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Item</th>
+                        <th class="px-5 py-3 font-semibold">On hand</th>
+                        <th class="px-5 py-3 font-semibold">Reorder at</th>
+                        <th class="px-5 py-3 font-semibold">Level</th>
+                        <th class="px-5 py-3 font-semibold">Batches</th>
+                        <th class="px-5 py-3 font-semibold">Menu use</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var item in Model.Items)
+                    {
+                        var levelClass = item.Level switch
+                        {
+                            "Out of stock" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+                            "Low stock" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+                            "Expiring" => "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400",
+                            _ => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                        };
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                            data-live-row
+                            data-search="@item.InventoryName @item.UnitType"
+                            data-level="@item.Level.ToLowerInvariant()"
+                            data-status="@(item.Status == "Active" ? "active" : "inactive")">
+                            <td class="px-5 py-3">
+                                <p class="font-semibold text-slate-800 dark:text-slate-100">@item.InventoryName</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">per @item.UnitType</p>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="text-base font-bold text-slate-900 dark:text-white">@item.Stock</span>
+                                <span class="text-xs text-slate-400 dark:text-slate-500">@item.UnitType</span>
+                            </td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@item.ReorderLvl @item.UnitType</td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @levelClass">@item.Level</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <button type="button" data-toggle-batches="@item.InventoryId"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg>
+                                    @item.Batches.Count batch(es)
+                                </button>
+                            </td>
+                            <td class="px-5 py-3">
+                                @if (item.MenuUsageCount == 0)
+                                {
+                                    <span class="text-xs text-slate-400 dark:text-slate-500">Not linked</span>
+                                }
+                                else
+                                {
+                                    <a asp-area="Manager" asp-controller="Menu" asp-action="Index"
+                                       class="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 hover:underline dark:bg-indigo-500/15 dark:text-indigo-400">@item.MenuUsageCount menu item(s)</a>
+                                }
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">@item.Status</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    <button type="button"
+                                            data-add-batch="@item.InventoryId"
+                                            data-inventory-name="@item.InventoryName"
+                                            data-unit="@item.UnitType"
+                                            data-tooltip="Add stock batch"
+                                            aria-label="Add batch for @item.InventoryName"
+                                            class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                                    </button>
+
+                                    @if (item.Batches.Any(b => b.QtyRemaining > 0))
+                                    {
+                                        <button type="button"
+                                                data-wastage-item="@item.InventoryId"
+                                                data-inventory-name="@item.InventoryName"
+                                                data-unit="@item.UnitType"
+                                                data-batches="@System.Text.Json.JsonSerializer.Serialize(item.Batches.Where(b => b.QtyRemaining > 0).Select(b => new { id = b.InvBatchId, number = b.BatchNumber ?? "unlabelled", lot = b.SupplierLotNumber, remaining = b.QtyRemaining, exp = b.ExpDate?.ToString("yyyy-MM-dd") }))"
+                                                data-tooltip="Wastage / adjustment"
+                                                aria-label="Wastage for @item.InventoryName"
+                                                class="inline-flex items-center justify-center rounded-lg p-2 text-amber-600 transition hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>
+                                        </button>
+                                    }
+
+                                    <button type="button"
+                                            data-edit-inventory="@item.InventoryId"
+                                            data-name="@item.InventoryName"
+                                            data-unit-type="@item.UnitType"
+                                            data-reorder="@item.ReorderLvl"
+                                            data-tooltip="Edit item"
+                                            aria-label="Edit @item.InventoryName"
+                                            class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                                        </svg>
+                                    </button>
+
+                                    @if (item.Status == "Active")
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Inventory" asp-action="ToggleStatus" asp-route-id="@item.InventoryId"
+                                              data-confirm="Deactivate @item.InventoryName? Recipes and purchase history are kept — it just stops being tracked as active stock."
+                                              data-confirm-ok="Deactivate">
+                                            <button type="submit" data-tooltip="Deactivate" aria-label="Deactivate @item.InventoryName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" /></svg>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Inventory" asp-action="ToggleStatus" asp-route-id="@item.InventoryId">
+                                            <button type="submit" data-tooltip="Reactivate" aria-label="Reactivate @item.InventoryName"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Expandable batch detail -->
+                        <tr id="batches-@item.InventoryId" data-live-row-extra class="hidden bg-slate-50/60 dark:bg-slate-900/30">
+                            <td colspan="8" class="px-5 py-4">
+                                <div class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Batches — @item.InventoryName</p>
+                                        <button type="button" class="text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                                                data-add-batch="@item.InventoryId" data-inventory-name="@item.InventoryName" data-unit="@item.UnitType">
+                                            + Add batch
+                                        </button>
+                                    </div>
+                                    @if (item.Batches.Count == 0)
+                                    {
+                                        <p class="mt-3 text-xs text-slate-400 dark:text-slate-500">No batches recorded. Confirm a receiving or add a manual batch to create stock.</p>
+                                    }
+                                    else
+                                    {
+                                        <div class="mt-3 overflow-x-auto">
+                                            <table class="w-full text-left text-xs">
+                                                <thead>
+                                                    <tr class="text-slate-400 dark:text-slate-500">
+                                                        <th class="py-1.5 pr-4 font-semibold">Batch</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Supplier lot</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Source</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Status</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Received</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Remaining</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Unit cost</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Expiry</th>
+                                                        <th class="py-1.5 text-right font-semibold">Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                                                    @foreach (var b in item.Batches)
+                                                    {
+                                                        var expiryClass = b.IsExpired ? "text-rose-600 dark:text-rose-400 font-semibold"
+                                                            : b.IsExpiringSoon ? "text-amber-600 dark:text-amber-400 font-semibold"
+                                                            : "text-slate-500 dark:text-slate-400";
+                                                        var batchStatusClass = b.Status switch
+                                                        {
+                                                            "EXPIRED" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+                                                            "DEPLETED" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+                                                            _ => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                                        };
+                                                        <tr>
+                                                            <td class="py-2 pr-4 text-slate-700 dark:text-slate-200">@(string.IsNullOrWhiteSpace(b.BatchNumber) ? "—" : b.BatchNumber)</td>
+                                                            <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@(string.IsNullOrWhiteSpace(b.SupplierLotNumber) ? "—" : b.SupplierLotNumber)</td>
+                                                            <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@(string.IsNullOrWhiteSpace(b.PurchaseNumber) ? "Manual" : b.PurchaseNumber)</td>
+                                                            <td class="py-2 pr-4"><span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold @batchStatusClass">@b.Status</span></td>
+                                                            <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@b.QtyReceived @item.UnitType</td>
+                                                            <td class="py-2 pr-4 font-semibold text-slate-700 dark:text-slate-200">@b.QtyRemaining @item.UnitType</td>
+                                                            <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@(b.UnitCost > 0 ? $"₱{b.UnitCost:N2}" : "—")</td>
+                                                            <td class="py-2 pr-4 @expiryClass">
+                                                                @(b.ExpDate.HasValue ? b.ExpDate.Value.ToLocalTime().ToString("MMM d, yyyy") : "No expiry")
+                                                                @if (b.IsExpired)
+                                                                {
+                                                                    <span>· expired</span>
+                                                                }
+                                                                else if (b.IsExpiringSoon)
+                                                                {
+                                                                    <span>· soon</span>
+                                                                }
+                                                            </td>
+                                                            <td class="py-2 text-right">
+                                                                <div class="flex items-center justify-end gap-1">
+                                                                    @if (b.QtyRemaining > 0)
+                                                                    {
+                                                                        <button type="button"
+                                                                                data-wastage-batch="@b.InvBatchId"
+                                                                                data-inventory-id="@item.InventoryId"
+                                                                                data-inventory-name="@item.InventoryName"
+                                                                                data-unit="@item.UnitType"
+                                                                                data-batch-number="@b.BatchNumber"
+                                                                                data-remaining="@b.QtyRemaining"
+                                                                                class="rounded-lg p-1.5 text-amber-600 transition hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10"
+                                                                                aria-label="Wastage">
+                                                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>
+                                                                        </button>
+                                                                    }
+                                                                    <button type="button"
+                                                                            data-edit-batch="@b.InvBatchId"
+                                                                            data-batch-number="@b.BatchNumber"
+                                                                            data-qty-received="@b.QtyReceived"
+                                                                            data-qty-remaining="@b.QtyRemaining"
+                                                                            data-exp-date="@(b.ExpDate?.ToString("yyyy-MM-dd"))"
+                                                                            data-inventory-name="@item.InventoryName"
+                                                                            data-unit="@item.UnitType"
+                                                                            class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                                                                            aria-label="Edit batch">
+                                                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" /></svg>
+                                                                    </button>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    <tr data-live-empty class="hidden">
+                        <td colspan="8" class="px-5 py-8 text-center text-sm text-slate-400">No inventory items match your filters.</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-        <a asp-area="Manager" asp-controller="Dashboard" asp-action="Index" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-            Back to Manager Overview
-        </a>
+
+        @await Html.PartialAsync("_TablePager", 10)
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No inventory items yet.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Add ingredients and supplies so recipes and reorder alerts have something to track.</p>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Movement ledger -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+         data-live-filter data-target="#movements-table">
+        <div class="border-b border-slate-100 p-4 dark:border-slate-800">
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Inventory movements</h2>
+            <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Receiving, FEFO order consumption (with batch cost), wastage and returns — newest first.</p>
+        </div>
+        @if (Model.Movements.Count == 0)
+        {
+            <p class="p-6 text-sm text-slate-400 dark:text-slate-500">No movements recorded yet.</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table id="movements-table" class="w-full text-left text-sm">
+                    <thead class="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        <tr>
+                            <th class="px-4 py-2 font-semibold">When</th>
+                            <th class="px-4 py-2 font-semibold">Item</th>
+                            <th class="px-4 py-2 font-semibold">Batch</th>
+                            <th class="px-4 py-2 font-semibold">Type</th>
+                            <th class="px-4 py-2 font-semibold">Qty</th>
+                            <th class="px-4 py-2 font-semibold">Cost</th>
+                            <th class="px-4 py-2 font-semibold">Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var m in Model.Movements)
+                        {
+                            var typeClass = m.MovementType switch
+                            {
+                                "RECEIVING" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                                "CONSUMPTION" => "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400",
+                                "RETURN" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+                                "SHORTAGE" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+                                _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                            };
+                            <tr data-live-row>
+                                <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">@m.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                <td class="px-4 py-2.5 font-medium text-slate-700 dark:text-slate-200">@m.InventoryName</td>
+                                <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">@(string.IsNullOrWhiteSpace(m.BatchNumber) ? "—" : m.BatchNumber)</td>
+                                <td class="px-4 py-2.5"><span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @typeClass">@m.MovementType</span></td>
+                                <td class="px-4 py-2.5 font-semibold @(m.QuantityChange < 0 ? "text-rose-600 dark:text-rose-400" : m.QuantityChange > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400")">@(m.QuantityChange > 0 ? "+" : "")@m.QuantityChange</td>
+                                <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">@(m.TotalCost != 0 ? $"₱{m.TotalCost:N2}" : "—")</td>
+                                <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">@m.Reason</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @* 15 movements per page — the ledger holds the newest 100 rows. *@
+            @await Html.PartialAsync("_TablePager", 15)
+        }
+    </div>
+</section>
+
+<!-- Create / edit inventory item dialog -->
+<div id="inventory-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="inventory-modal-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-inventory-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="inventory-modal-title" class="text-base font-semibold text-slate-900 dark:text-white">Add inventory item</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Track an ingredient or supply and its reorder level.</p>
+            </div>
+            <button type="button" data-inventory-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="inventory-form" method="post" asp-area="Manager" asp-controller="Inventory" asp-action="Create" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Item name</label>
+                <input name="inventoryName" required maxlength="150" placeholder="e.g. Chicken breast"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Unit</label>
+                    <select name="unitType"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        @foreach (var u in Model.UnitTypes)
+                        {
+                            <option value="@u">@u</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Reorder level</label>
+                    <input name="reorderLvl" type="number" min="0" step="1" value="5"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+
+            <div id="opening-stock-block" class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Opening stock (optional)</p>
+                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                        <label class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Supplier lot</label>
+                        <input name="batchNumber" maxlength="50"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Quantity</label>
+                        <input name="qtyReceived" type="number" min="0" step="1" value="0"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Expiry</label>
+                        <input name="expDate" type="date"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-inventory-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Save item
+                </button>
+            </div>
+        </form>
     </div>
 </div>
+
+<!-- Add batch dialog -->
+<div id="batch-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-batch-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="batch-modal-title" class="text-base font-semibold text-slate-900 dark:text-white">Add stock batch</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Manual stock for <span id="batch-item-name" class="font-semibold text-slate-700 dark:text-slate-200"></span></p>
+            </div>
+            <button type="button" data-batch-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="batch-form" method="post" asp-area="Manager" asp-controller="Inventory" asp-action="AddBatch" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Supplier lot (optional)</label>
+                <input name="batchNumber" maxlength="50" placeholder="e.g. LOT-2026-014"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Quantity</label>
+                    <input name="qtyReceived" type="number" min="1" step="1" required value="1"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Unit: <span id="batch-unit"></span></p>
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Expiry date</label>
+                    <input name="expDate" type="date"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-batch-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Add batch
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit batch dialog -->
+<div id="edit-batch-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="edit-batch-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-edit-batch-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="edit-batch-title" class="text-base font-semibold text-slate-900 dark:text-white">Edit batch</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Adjust the batch for <span id="edit-batch-item-name" class="font-semibold text-slate-700 dark:text-slate-200"></span></p>
+            </div>
+            <button type="button" data-edit-batch-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="edit-batch-form" method="post" asp-area="Manager" asp-controller="Inventory" asp-action="EditBatch" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Batch / lot number</label>
+                <input name="batchNumber" maxlength="50"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Qty received</label>
+                    <input name="qtyReceived" type="number" min="0" step="1"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Qty remaining</label>
+                    <input name="qtyRemaining" type="number" min="0" step="1"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                </div>
+            </div>
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Expiry date</label>
+                <input name="expDate" type="date"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-edit-batch-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Save batch
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Wastage dialog -->
+<div id="wastage-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="wastage-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-wastage-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="wastage-title" class="text-base font-semibold text-slate-900 dark:text-white">Wastage / adjustment</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Record spoilage, expiry, damage or a stock-count correction for <span id="wastage-item-name" class="font-semibold text-slate-700 dark:text-slate-200"></span></p>
+            </div>
+            <button type="button" data-wastage-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="wastage-form" method="post" asp-area="Manager" asp-controller="Inventory" asp-action="Wastage" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Batch</label>
+                <select name="invBatchId" id="wastage-batch" required
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Reason</label>
+                    <select name="reason"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        @foreach (var r in Model.WastageReasons)
+                        {
+                            <option value="@r">@r</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Quantity</label>
+                    <input name="qty" id="wastage-qty" type="number" min="1" step="1" required value="1"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Max: <span id="wastage-max"></span> <span id="wastage-unit"></span></p>
+                </div>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-wastage-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-amber-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-500">
+                    Record wastage
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var itemModal = document.getElementById('inventory-modal');
+        var itemForm = document.getElementById('inventory-form');
+        var itemTitle = document.getElementById('inventory-modal-title');
+        var openingBlock = document.getElementById('opening-stock-block');
+
+        var batchModal = document.getElementById('batch-modal');
+        var batchForm = document.getElementById('batch-form');
+        var batchName = document.getElementById('batch-item-name');
+        var batchUnit = document.getElementById('batch-unit');
+
+        var editBatchModal = document.getElementById('edit-batch-modal');
+        var editBatchForm = document.getElementById('edit-batch-form');
+
+        var wastageModal = document.getElementById('wastage-modal');
+        var wastageForm = document.getElementById('wastage-form');
+        var wastageBatch = document.getElementById('wastage-batch');
+
+        var createAction = itemForm.getAttribute('action');
+        var editAction = createAction.replace(/\/Create$/, '/Edit');
+
+        function show(modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); modal.setAttribute('aria-hidden', 'false'); }
+        function close(modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); modal.setAttribute('aria-hidden', 'true'); }
+
+        function openAdd() {
+            itemForm.reset();
+            itemForm.setAttribute('action', createAction);
+            itemForm.querySelector('[name="id"]').value = '';
+            itemTitle.textContent = 'Add inventory item';
+            if (openingBlock) openingBlock.classList.remove('hidden');
+            show(itemModal);
+            itemForm.querySelector('[name="inventoryName"]').focus();
+        }
+
+        function openEdit(btn) {
+            itemForm.reset();
+            itemForm.setAttribute('action', editAction);
+            itemForm.querySelector('[name="id"]').value = btn.getAttribute('data-edit-inventory');
+            itemForm.querySelector('[name="inventoryName"]').value = btn.getAttribute('data-name') || '';
+            itemForm.querySelector('[name="unitType"]').value = btn.getAttribute('data-unit-type') || 'pc';
+            itemForm.querySelector('[name="reorderLvl"]').value = btn.getAttribute('data-reorder') || '0';
+            itemTitle.textContent = 'Edit inventory item';
+            if (openingBlock) openingBlock.classList.add('hidden');
+            show(itemModal);
+            itemForm.querySelector('[name="inventoryName"]').focus();
+        }
+
+        function openBatch(btn) {
+            batchForm.reset();
+            batchForm.querySelector('[name="id"]').value = btn.getAttribute('data-add-batch');
+            batchName.textContent = btn.getAttribute('data-inventory-name') || '';
+            batchUnit.textContent = btn.getAttribute('data-unit') || '';
+            show(batchModal);
+            var qty = batchForm.querySelector('[name="qtyReceived"]');
+            if (qty) qty.focus();
+        }
+
+        function openEditBatch(btn) {
+            editBatchForm.reset();
+            editBatchForm.querySelector('[name="id"]').value = btn.getAttribute('data-edit-batch');
+            editBatchForm.querySelector('[name="batchNumber"]').value = btn.getAttribute('data-batch-number') || '';
+            editBatchForm.querySelector('[name="qtyReceived"]').value = btn.getAttribute('data-qty-received') || '0';
+            editBatchForm.querySelector('[name="qtyRemaining"]').value = btn.getAttribute('data-qty-remaining') || '0';
+            editBatchForm.querySelector('[name="expDate"]').value = btn.getAttribute('data-exp-date') || '';
+            document.getElementById('edit-batch-item-name').textContent = btn.getAttribute('data-inventory-name') || '';
+            show(editBatchModal);
+            editBatchForm.querySelector('[name="qtyRemaining"]').focus();
+        }
+
+        function fillWastage(itemId, itemName, unit, batches) {
+            wastageForm.reset();
+            wastageForm.querySelector('[name="id"]').value = itemId;
+            document.getElementById('wastage-item-name').textContent = itemName + ' (' + unit + ')';
+            document.getElementById('wastage-unit').textContent = unit;
+            wastageBatch.innerHTML = '';
+            (batches || []).forEach(function (b) {
+                var opt = document.createElement('option');
+                opt.value = b.id;
+                opt.textContent = b.number + (b.lot ? ' · lot ' + b.lot : '') + (b.exp ? ' · exp ' + b.exp : '') + ' — ' + b.remaining + ' left';
+                opt.setAttribute('data-max', b.remaining);
+                wastageBatch.appendChild(opt);
+            });
+            syncWastageMax();
+            show(wastageModal);
+            wastageForm.querySelector('[name="qty"]').focus();
+        }
+
+        function syncWastageMax() {
+            var opt = wastageBatch.options[wastageBatch.selectedIndex];
+            var max = opt ? opt.getAttribute('data-max') : null;
+            document.getElementById('wastage-max').textContent = max || '—';
+            var qty = wastageForm.querySelector('[name="qty"]');
+            if (max) { qty.max = max; }
+        }
+
+        function openWastageItem(btn) {
+            var data = [];
+            try { data = JSON.parse(btn.getAttribute('data-batches') || '[]'); } catch (e) { data = []; }
+            fillWastage(btn.getAttribute('data-wastage-item'), btn.getAttribute('data-inventory-name') || '', btn.getAttribute('data-unit') || '', data);
+        }
+
+        function openWastageBatch(btn) {
+            var data = [{
+                id: btn.getAttribute('data-wastage-batch'),
+                number: btn.getAttribute('data-batch-number') || 'unlabelled',
+                remaining: Number(btn.getAttribute('data-remaining') || '0')
+            }];
+            fillWastage(btn.getAttribute('data-inventory-id'), btn.getAttribute('data-inventory-name') || '', btn.getAttribute('data-unit') || '', data);
+        }
+
+        document.addEventListener('change', function (e) {
+            if (e.target === wastageBatch) syncWastageMax();
+        });
+
+        document.addEventListener('click', function (e) {
+            var el = e.target;
+
+            if (el.closest('[data-add-inventory-open]')) { openAdd(); return; }
+            if (el.closest('[data-inventory-close]')) { close(itemModal); return; }
+            if (el.closest('[data-batch-close]')) { close(batchModal); return; }
+            if (el.closest('[data-edit-batch-close]')) { close(editBatchModal); return; }
+            if (el.closest('[data-wastage-close]')) { close(wastageModal); return; }
+
+            var toggle = el.closest('[data-toggle-batches]');
+            if (toggle) {
+                var row = document.getElementById('batches-' + toggle.getAttribute('data-toggle-batches'));
+                if (row) row.classList.toggle('hidden');
+                return;
+            }
+
+            var editBtn = el.closest('[data-edit-inventory]');
+            if (editBtn) { openEdit(editBtn); return; }
+
+            var batchBtn = el.closest('[data-add-batch]');
+            if (batchBtn) { openBatch(batchBtn); return; }
+
+            var editBatchBtn = el.closest('[data-edit-batch]');
+            if (editBatchBtn) { openEditBatch(editBatchBtn); return; }
+
+            var wastageItemBtn = el.closest('[data-wastage-item]');
+            if (wastageItemBtn) { openWastageItem(wastageItemBtn); return; }
+
+            var wastageBatchBtn = el.closest('[data-wastage-batch]');
+            if (wastageBatchBtn) { openWastageBatch(wastageBatchBtn); }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            [itemModal, batchModal, editBatchModal, wastageModal].forEach(function (m) {
+                if (m && !m.classList.contains('hidden')) close(m);
+            });
+        });
+    })();
+</script>

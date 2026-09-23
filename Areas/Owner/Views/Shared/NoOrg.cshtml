@@ -1,0 +1,14 @@
+@{
+    ViewData["Title"] = "No organisation";
+    Layout = "_Layout";
+}
+
+<div class="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <h1 class="text-xl font-bold text-slate-900 dark:text-white">No organisation</h1>
+    <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+        Your account isn't linked to an organisation yet. Please contact RestroSync support.
+    </p>
+    <form method="post" asp-area="" asp-controller="RestroSync" asp-action="Logout" class="mt-6">
+        <button type="submit" class="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700">Sign out</button>
+    </form>
+</div>

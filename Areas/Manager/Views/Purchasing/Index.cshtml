@@ -1,42 +1,707 @@
+@model RestroSync.Models.ViewModels.ManagerPurchasingViewModel
 @{
-    ViewData["Title"] = "Approve purchases";
+    ViewData["Title"] = "Purchasing & receiving";
     ViewData["ActiveMenu"] = "Purchasing";
+
+    var awaiting = Model.Purchases.Count(p => p.Status is "DRAFT" or "PENDING_APPROVAL");
+    var readyToReceive = Model.Purchases.Count(p => p.Status is "APPROVED" or "PARTIALLY_RECEIVED" && p.OutstandingCount > 0);
+    var canCreate = Model.Suppliers.Count > 0 && Model.InventoryOptions.Count > 0;
+    var draftReceivings = Model.Receivings.Count(r => r.Status == "DRAFT");
 }
+
+@await Html.PartialAsync("_Toast")
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Approve purchases</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Review and approve purchase orders before they ship</p>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Purchase orders</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @awaiting awaiting approval, @readyToReceive ready to receive@(draftReceivings > 0 ? $", {draftReceivings} draft receiving" : "")
+        </p>
     </div>
-    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3 w-3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Static preview
-    </span>
+    <button type="button" data-add-purchase-open @(canCreate ? "" : "disabled")
+            class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        New purchase order
+    </button>
 </div>
 
-<!-- Placeholder card -->
-<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-    <div class="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-12">
-        <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-8 w-8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
-            </svg>
-        </span>
-        <div class="max-w-md">
-            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Purchase approvals</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">This section is a static placeholder for now. It will be your approval desk for purchase orders raised by the kitchen and inventory team.</p>
+<div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300" role="note">
+    Approving a purchase never changes stock. Inventory and batches are created only when a <strong>receiving is confirmed</strong>.
+</div>
+
+@if (!canCreate)
+{
+    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300" role="alert">
+        Add at least one active supplier and one active inventory item before raising a purchase order.
+    </div>
+}
+
+<!-- Purchase orders -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800"
+             data-live-filter data-target="#purchases-table">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </span>
+                <input type="text" data-live-search placeholder="Search PO number or supplier…"
+                       class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select data-live-field="status" aria-label="Filter by status"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All status</option>
+                @foreach (var st in Model.Statuses)
+                {
+                    <option value="@st">@st</option>
+                }
+            </select>
+            <select data-live-field="supplier" aria-label="Filter by supplier"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All suppliers</option>
+                @foreach (var p in Model.Purchases.Select(x => new { x.SupplierId, x.SupplierName }).Distinct())
+                {
+                    <option value="@p.SupplierId">@p.SupplierName</option>
+                }
+            </select>
+            <button type="button" data-live-clear
+                    class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+                Clear
+            </button>
+            <span class="text-xs text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Pending approvals</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">PO review</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Approve / reject</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Budget check</span>
+
+        <div class="overflow-x-auto">
+            <table id="purchases-table" class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">PO</th>
+                        <th class="px-5 py-3 font-semibold">Supplier</th>
+                        <th class="px-5 py-3 font-semibold">Raised</th>
+                        <th class="px-5 py-3 font-semibold">Lines</th>
+                        <th class="px-5 py-3 font-semibold">Total</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var p in Model.Purchases)
+                    {
+                        var statusClass = p.Status switch
+                        {
+                            "APPROVED" => "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400",
+                            "PARTIALLY_RECEIVED" => "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400",
+                            "FULLY_RECEIVED" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                            "CANCELLED" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+                            _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                        };
+                        var outstandingJson = System.Text.Json.JsonSerializer.Serialize(
+                            p.Items.Where(i => i.QtyOutstanding > 0)
+                                .Select(i => new { id = i.PurchaseItemId, name = i.InventoryName, unit = i.UnitType, outstanding = i.QtyOutstanding, cost = i.UnitCost }));
+                        var returnableJson = System.Text.Json.JsonSerializer.Serialize(
+                            p.Items.Where(i => i.QtyReceived - i.QtyReturned > 0)
+                                .Select(i => new { id = i.PurchaseItemId, name = i.InventoryName, unit = i.UnitType, returnable = i.QtyReceived - i.QtyReturned }));
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                            data-live-row
+                            data-search="@p.PurchaseNumber @p.SupplierName @p.RequestedBy"
+                            data-status="@p.Status"
+                            data-supplier="@p.SupplierId">
+                            <td class="px-5 py-3">
+                                <p class="font-semibold text-slate-800 dark:text-slate-100">@p.PurchaseNumber</p>
+                                <button type="button" data-toggle-items="@p.PurchaseId" class="text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400">View lines</button>
+                            </td>
+                            <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@p.SupplierName</td>
+                            <td class="px-5 py-3">
+                                <p class="text-slate-600 dark:text-slate-300">@p.PurchaseDate.ToLocalTime().ToString("MMM d, yyyy")</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">by @p.RequestedBy</p>
+                            </td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@p.ItemCount</td>
+                            <td class="px-5 py-3 font-semibold text-slate-800 dark:text-slate-100">@($"₱{p.TotalAmount:N2}")</td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@p.Status</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    @if (p.Status == "DRAFT")
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="Submit" asp-route-id="@p.PurchaseId">
+                                            <button type="submit" data-tooltip="Submit for approval" aria-label="Submit @p.PurchaseNumber"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5" /></svg>
+                                            </button>
+                                        </form>
+                                    }
+
+                                    @if (p.Status is "DRAFT" or "PENDING_APPROVAL")
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="Approve" asp-route-id="@p.PurchaseId">
+                                            <button type="submit" data-tooltip="Approve (no stock change)" aria-label="Approve @p.PurchaseNumber"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+                                            </button>
+                                        </form>
+                                    }
+
+                                    @if (p.OutstandingCount > 0 && p.Status is "APPROVED" or "PARTIALLY_RECEIVED")
+                                    {
+                                        <button type="button"
+                                                data-receive-purchase="@p.PurchaseId"
+                                                data-purchase-number="@p.PurchaseNumber"
+                                                data-receive-lines="@outstandingJson"
+                                                data-tooltip="Receive & confirm delivery"
+                                                aria-label="Receive @p.PurchaseNumber"
+                                                class="inline-flex items-center justify-center rounded-lg p-2 text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859" />
+                                            </svg>
+                                        </button>
+                                    }
+
+                                    @if (p.Status is "PARTIALLY_RECEIVED" or "FULLY_RECEIVED" && p.Items.Any(i => i.QtyReceived - i.QtyReturned > 0))
+                                    {
+                                        <button type="button"
+                                                data-return-purchase="@p.PurchaseId"
+                                                data-purchase-number="@p.PurchaseNumber"
+                                                data-return-lines="@returnableJson"
+                                                data-tooltip="Return to supplier"
+                                                aria-label="Return @p.PurchaseNumber"
+                                                class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" /></svg>
+                                        </button>
+                                    }
+
+                                    @if (p.Status is "DRAFT" or "PENDING_APPROVAL" or "APPROVED")
+                                    {
+                                        <form method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="Cancel" asp-route-id="@p.PurchaseId"
+                                              data-confirm="Cancel @p.PurchaseNumber? The order is kept for audit but no stock will be received."
+                                              data-confirm-ok="Cancel PO">
+                                            <button type="submit" data-tooltip="Cancel PO" aria-label="Cancel @p.PurchaseNumber"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+
+                        <tr id="purchase-items-@p.PurchaseId" data-live-row-extra class="hidden bg-slate-50/60 dark:bg-slate-900/30">
+                            <td colspan="7" class="px-5 py-4">
+                                <div class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+                                    <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">@p.PurchaseNumber — lines</p>
+                                    @if (p.Items.Count == 0)
+                                    {
+                                        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">No line items.</p>
+                                    }
+                                    else
+                                    {
+                                        <div class="mt-2 overflow-x-auto">
+                                            <table class="w-full text-left text-xs">
+                                                <thead>
+                                                    <tr class="text-slate-400 dark:text-slate-500">
+                                                        <th class="py-1.5 pr-4 font-semibold">Inventory item</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Ordered</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Received</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Returned</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Outstanding</th>
+                                                        <th class="py-1.5 pr-4 font-semibold">Unit cost</th>
+                                                        <th class="py-1.5 text-right font-semibold">Subtotal</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                                                    @foreach (var line in p.Items)
+                                                    {
+                                                        <tr>
+                                                            <td class="py-2 pr-4 text-slate-700 dark:text-slate-200">@line.InventoryName</td>
+                                                            <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@line.Qty @line.UnitType</td>
+                                                            <td class="py-2 pr-4 text-emerald-600 dark:text-emerald-400">@line.QtyReceived</td>
+                                                            <td class="py-2 pr-4 text-rose-500 dark:text-rose-400">@line.QtyReturned</td>
+                                                            <td class="py-2 pr-4 font-semibold @(line.QtyOutstanding > 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-slate-500")">@line.QtyOutstanding</td>
+                                                            <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@($"₱{line.UnitCost:N2}")</td>
+                                                            <td class="py-2 text-right font-semibold text-slate-700 dark:text-slate-200">@($"₱{line.Subtotal:N2}")</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                            <p class="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
+                                                @p.ReceivingCount receiving(s) · @p.ReturnCount return(s)
+                                                @if (p.ApprovedAt.HasValue)
+                                                {
+                                                    <text> · approved by @(p.ApprovedBy ?? "—")</text>
+                                                }
+                                            </p>
+                                        </div>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    <tr data-live-empty class="hidden">
+                        <td colspan="7" class="px-5 py-8 text-center text-sm text-slate-400">No purchase orders match your filters.</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-        <a asp-area="Manager" asp-controller="Dashboard" asp-action="Index" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-            Back to Manager Overview
-        </a>
+
+        @await Html.PartialAsync("_TablePager", 10)
+
+        @if (Model.Purchases.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No purchase orders yet.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Raise a PO, approve it, then receive the delivery to create inventory batches.</p>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Receivings & returns -->
+<section class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 p-4 dark:border-slate-800">
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Receivings</h2>
+            <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Deliveries booked in; confirming one creates the batches.</p>
+        </div>
+        @if (Model.Receivings.Count == 0)
+        {
+            <p class="p-6 text-sm text-slate-400 dark:text-slate-500">No receivings yet.</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        <tr>
+                            <th class="px-4 py-2 font-semibold">Receiving</th>
+                            <th class="px-4 py-2 font-semibold">PO</th>
+                            <th class="px-4 py-2 font-semibold">Qty</th>
+                            <th class="px-4 py-2 font-semibold">Status</th>
+                            <th class="px-4 py-2 text-right font-semibold">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var r in Model.Receivings)
+                        {
+                            var statusClass = r.Status switch
+                            {
+                                "CONFIRMED" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                                "CANCELLED" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+                                _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                            };
+                            <tr>
+                                <td class="px-4 py-2.5">
+                                    <p class="font-semibold text-slate-700 dark:text-slate-200">@r.ReceivingNumber</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">by @r.ReceivedBy</p>
+                                </td>
+                                <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">@r.PurchaseNumber</td>
+                                <td class="px-4 py-2.5 font-semibold text-emerald-600 dark:text-emerald-400">@(r.Status == "CONFIRMED" ? "+" : "")@r.TotalQty</td>
+                                <td class="px-4 py-2.5">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@r.Status</span>
+                                </td>
+                                <td class="px-4 py-2.5">
+                                    @if (r.Status == "DRAFT")
+                                    {
+                                        <div class="flex items-center justify-end gap-1">
+                                            <form method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="ConfirmReceiving" asp-route-id="@r.ReceivingId">
+                                                <button type="submit" data-tooltip="Confirm receiving" aria-label="Confirm @r.ReceivingNumber"
+                                                        class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+                                                </button>
+                                            </form>
+                                            <form method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="CancelReceiving" asp-route-id="@r.ReceivingId">
+                                                <button type="submit" data-tooltip="Cancel receiving" aria-label="Cancel @r.ReceivingNumber"
+                                                        class="inline-flex items-center justify-center rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 p-4 dark:border-slate-800">
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Supplier returns</h2>
+            <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Goods returned to suppliers (stock decreased, history kept).</p>
+        </div>
+        @if (Model.Returns.Count == 0)
+        {
+            <p class="p-6 text-sm text-slate-400 dark:text-slate-500">No supplier returns recorded yet.</p>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        <tr>
+                            <th class="px-4 py-2 font-semibold">Return</th>
+                            <th class="px-4 py-2 font-semibold">PO</th>
+                            <th class="px-4 py-2 font-semibold">Qty</th>
+                            <th class="px-4 py-2 font-semibold">Value</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var r in Model.Returns)
+                        {
+                            <tr>
+                                <td class="px-4 py-2.5">
+                                    <p class="font-semibold text-slate-700 dark:text-slate-200">@r.ReturnNumber</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">@r.SupplierName</p>
+                                </td>
+                                <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">@r.PurchaseNumber</td>
+                                <td class="px-4 py-2.5 font-semibold text-rose-600 dark:text-rose-400">-@r.TotalQty</td>
+                                <td class="px-4 py-2.5 text-slate-500 dark:text-slate-400">@($"₱{r.TotalAmount:N2}")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Purchase line row template -->
+<template id="purchase-line-template">
+    <div class="flex items-center gap-2" data-purchase-line>
+        <select name="inventoryId"
+                class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+            <option value="">Select inventory item…</option>
+            @foreach (var inv in Model.InventoryOptions)
+            {
+                <option value="@inv.Id">@inv.Name (@inv.Extra)</option>
+            }
+        </select>
+        <input name="qty" type="number" min="1" step="1" value="1" aria-label="Quantity"
+               class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+        <input name="unitCost" type="number" min="0" step="0.01" value="0" aria-label="Unit cost"
+               class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+        <button type="button" data-remove-line aria-label="Remove line"
+                class="inline-flex shrink-0 items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+        </button>
+    </div>
+</template>
+
+<!-- New purchase order dialog -->
+<div id="purchase-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="purchase-modal-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-purchase-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="purchase-modal-title" class="text-base font-semibold text-slate-900 dark:text-white">New purchase order</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Raise a PO from a supplier, then approve and receive the stock.</p>
+            </div>
+            <button type="button" data-purchase-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="purchase-form" method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="Create" class="mt-5 space-y-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Supplier</label>
+                    <select name="supplierId" required
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        @foreach (var s in Model.Suppliers)
+                        {
+                            <option value="@s.Id">@s.Name</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Status</label>
+                    <select name="status"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                        <option value="PENDING_APPROVAL">PENDING_APPROVAL (submit for approval)</option>
+                        <option value="DRAFT">DRAFT</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Order lines</p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500">Pick inventory items, quantity and unit cost.</p>
+                    </div>
+                    <button type="button" data-add-line
+                            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                        + Add line
+                    </button>
+                </div>
+                <div id="purchase-lines" class="mt-3 space-y-2"></div>
+                <p id="purchase-lines-empty" class="mt-3 text-xs text-slate-400 dark:text-slate-500">No lines added yet.</p>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-purchase-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Raise purchase order
+                </button>
+            </div>
+        </form>
     </div>
 </div>
+
+<!-- Receive & confirm dialog -->
+<div id="receive-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="receive-modal-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-receive-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="receive-modal-title" class="text-base font-semibold text-slate-900 dark:text-white">Receive &amp; confirm delivery</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    <span id="receive-po-number" class="font-semibold text-slate-700 dark:text-slate-200"></span>
+                    — enter the ACTUAL quantity delivered. Lower quantities are partial receiving; the rest stays outstanding.
+                </p>
+            </div>
+            <button type="button" data-receive-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="receive-form" method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="Receive" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+            <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-900/40 dark:text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold">Item</th>
+                            <th class="px-3 py-2 font-semibold">Outstanding</th>
+                            <th class="px-3 py-2 font-semibold">Received now</th>
+                            <th class="px-3 py-2 font-semibold">Unit cost</th>
+                            <th class="px-3 py-2 font-semibold">Supplier lot #</th>
+                            <th class="px-3 py-2 font-semibold">Expiry</th>
+                        </tr>
+                    </thead>
+                    <tbody id="receive-lines" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Note (optional)</label>
+                <input name="notes" maxlength="500" placeholder="e.g. DR 12345 / delivered by J. Cruz"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-receive-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Confirm receiving
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Supplier return dialog -->
+<div id="return-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="return-modal-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-return-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="return-modal-title" class="text-base font-semibold text-slate-900 dark:text-white">Return to supplier</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    <span id="return-po-number" class="font-semibold text-slate-700 dark:text-slate-200"></span>
+                    — returned goods are removed from their batches (FEFO) and reduce stock.
+                </p>
+            </div>
+            <button type="button" data-return-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="return-form" method="post" asp-area="Manager" asp-controller="Purchasing" asp-action="Return" class="mt-5 space-y-4">
+            <input type="hidden" name="id" value="" />
+            <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-900/40 dark:text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold">Item</th>
+                            <th class="px-3 py-2 font-semibold">Returnable</th>
+                            <th class="px-3 py-2 font-semibold">Returning now</th>
+                        </tr>
+                    </thead>
+                    <tbody id="return-lines" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+            <div>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Reason (optional)</label>
+                <input name="reason" maxlength="300" placeholder="e.g. damaged in transit / wrong item"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-return-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-lg bg-rose-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-500">
+                    Record return
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var modal = document.getElementById('purchase-modal');
+        var form = document.getElementById('purchase-form');
+        var lines = document.getElementById('purchase-lines');
+        var empty = document.getElementById('purchase-lines-empty');
+        var template = document.getElementById('purchase-line-template');
+
+        var receiveModal = document.getElementById('receive-modal');
+        var receiveForm = document.getElementById('receive-form');
+        var returnModal = document.getElementById('return-modal');
+        var returnForm = document.getElementById('return-form');
+        var fieldCls = 'w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100';
+
+        function escapeHtml(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function syncEmpty() {
+            var count = lines.querySelectorAll('[data-purchase-line]').length;
+            if (empty) empty.classList.toggle('hidden', count > 0);
+        }
+
+        function addLine() {
+            var node = template.content.firstElementChild.cloneNode(true);
+            lines.appendChild(node);
+            syncEmpty();
+        }
+
+        function show(m) { m.classList.remove('hidden'); m.classList.add('flex'); m.setAttribute('aria-hidden', 'false'); }
+        function close(m) { m.classList.add('hidden'); m.classList.remove('flex'); m.setAttribute('aria-hidden', 'true'); }
+
+        function openAdd() {
+            form.reset();
+            lines.innerHTML = '';
+            addLine();
+            show(modal);
+            var supplier = form.querySelector('[name="supplierId"]');
+            if (supplier) supplier.focus();
+        }
+
+        function openReceive(btn) {
+            receiveForm.reset();
+            receiveForm.querySelector('[name="id"]').value = btn.getAttribute('data-receive-purchase');
+            document.getElementById('receive-po-number').textContent = btn.getAttribute('data-purchase-number') || '';
+
+            var data = [];
+            try { data = JSON.parse(btn.getAttribute('data-receive-lines') || '[]'); } catch (e) { data = []; }
+
+            var body = document.getElementById('receive-lines');
+            body.innerHTML = '';
+            data.forEach(function (line) {
+                var tr = document.createElement('tr');
+                tr.className = 'align-top';
+                tr.innerHTML =
+                    '<td class="px-3 py-2">' +
+                        '<p class="font-medium text-slate-700 dark:text-slate-200">' + escapeHtml(line.name) + '</p>' +
+                        '<p class="text-xs text-slate-400 dark:text-slate-500">' + escapeHtml(line.unit) + '</p>' +
+                        '<input type="hidden" name="purchaseItemId" value="' + line.id + '" /></td>' +
+                    '<td class="px-3 py-2 text-slate-500 dark:text-slate-400">' + line.outstanding + '</td>' +
+                    '<td class="px-3 py-2"><input name="qtyReceived" type="number" min="0" max="' + line.outstanding + '" value="' + line.outstanding + '" class="w-20 ' + fieldCls + '" /></td>' +
+                    '<td class="px-3 py-2"><input name="unitCost" type="number" min="0" step="0.01" value="' + line.cost + '" class="w-24 ' + fieldCls + '" /></td>' +
+                    '<td class="px-3 py-2"><input name="supplierLot" maxlength="50" placeholder="optional" class="w-32 ' + fieldCls + '" /></td>' +
+                    '<td class="px-3 py-2"><input name="expDate" type="date" class="w-36 ' + fieldCls + '" /></td>';
+                body.appendChild(tr);
+            });
+
+            show(receiveModal);
+            var first = body.querySelector('input[name="qtyReceived"]');
+            if (first) first.focus();
+        }
+
+        function openReturn(btn) {
+            returnForm.reset();
+            returnForm.querySelector('[name="id"]').value = btn.getAttribute('data-return-purchase');
+            document.getElementById('return-po-number').textContent = btn.getAttribute('data-purchase-number') || '';
+
+            var data = [];
+            try { data = JSON.parse(btn.getAttribute('data-return-lines') || '[]'); } catch (e) { data = []; }
+
+            var body = document.getElementById('return-lines');
+            body.innerHTML = '';
+            data.forEach(function (line) {
+                var tr = document.createElement('tr');
+                tr.className = 'align-top';
+                tr.innerHTML =
+                    '<td class="px-3 py-2">' +
+                        '<p class="font-medium text-slate-700 dark:text-slate-200">' + escapeHtml(line.name) + '</p>' +
+                        '<p class="text-xs text-slate-400 dark:text-slate-500">' + escapeHtml(line.unit) + '</p>' +
+                        '<input type="hidden" name="purchaseItemId" value="' + line.id + '" /></td>' +
+                    '<td class="px-3 py-2 text-slate-500 dark:text-slate-400">' + line.returnable + '</td>' +
+                    '<td class="px-3 py-2"><input name="qty" type="number" min="0" max="' + line.returnable + '" value="0" class="w-24 ' + fieldCls + '" /></td>';
+                body.appendChild(tr);
+            });
+
+            show(returnModal);
+            var first = body.querySelector('input[name="qty"]');
+            if (first) first.focus();
+        }
+
+        form.addEventListener('submit', function () {
+            lines.querySelectorAll('[data-purchase-line]').forEach(function (row) {
+                var select = row.querySelector('select[name="inventoryId"]');
+                var qty = row.querySelector('input[name="qty"]');
+                if (!select.value || !qty.value || Number(qty.value) <= 0) row.remove();
+            });
+        });
+
+        document.addEventListener('click', function (e) {
+            var el = e.target;
+            if (el.closest('[data-add-purchase-open]')) { openAdd(); return; }
+            if (el.closest('[data-purchase-close]')) { close(modal); return; }
+            if (el.closest('[data-receive-close]')) { close(receiveModal); return; }
+            if (el.closest('[data-return-close]')) { close(returnModal); return; }
+            if (el.closest('[data-add-line]')) { addLine(); return; }
+
+            var remove = el.closest('[data-remove-line]');
+            if (remove) { remove.closest('[data-purchase-line]').remove(); syncEmpty(); return; }
+
+            var toggle = el.closest('[data-toggle-items]');
+            if (toggle) {
+                var row = document.getElementById('purchase-items-' + toggle.getAttribute('data-toggle-items'));
+                if (row) row.classList.toggle('hidden');
+                return;
+            }
+
+            var receiveBtn = el.closest('[data-receive-purchase]');
+            if (receiveBtn) { openReceive(receiveBtn); return; }
+
+            var returnBtn = el.closest('[data-return-purchase]');
+            if (returnBtn) openReturn(returnBtn);
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            [modal, receiveModal, returnModal].forEach(function (m) {
+                if (m && !m.classList.contains('hidden')) close(m);
+            });
+        });
+    })();
+</script>

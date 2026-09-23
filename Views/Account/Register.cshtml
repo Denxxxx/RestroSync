@@ -1,0 +1,124 @@
+@model RegisterViewModel
+@{
+    ViewData["Title"] = "Create your account";
+    Layout = "_PublicLayout";
+    var plan = (PlanDefinition?)ViewData["DisplayPlan"] ?? Plans.Find(Model.Plan) ?? Plans.All.First(p => p.Key == "Growth");
+    var cycle = Model.BillingCycle == "Annual" ? "Annual" : "Monthly";
+    var price = cycle == "Annual" ? plan.AnnualPrice : plan.MonthlyPrice;
+}
+
+<section class="bg-slate-50">
+    <div class="mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8">
+        <div class="mb-8 text-center">
+            <h1 class="text-3xl font-bold tracking-tight text-slate-900">Create your account</h1>
+            <p class="mt-2 text-slate-500">You'll pay securely with Stripe, then sign in and set up your branches.</p>
+        </div>
+
+        <div class="grid overflow-hidden rounded-2xl bg-white shadow-sm lg:grid-cols-5">
+            <!-- Order summary -->
+            <aside class="bg-gradient-to-br from-emerald-600 to-emerald-800 p-8 text-white lg:col-span-2">
+                <p class="text-sm font-semibold uppercase tracking-wider text-emerald-200">Your order</p>
+                <div class="mt-6">
+                    <p class="text-2xl font-bold">RestroSync @plan.Name</p>
+                    <p class="mt-1 text-sm text-emerald-200">@plan.Tagline</p>
+                </div>
+                <div class="mt-6 flex items-end gap-2">
+                    <span class="text-4xl font-extrabold">₱@price.ToString("N0")</span>
+                    <span class="pb-1 text-sm text-emerald-200">@(cycle == "Annual" ? "per year" : "per month")</span>
+                </div>
+                <p class="mt-1 text-xs text-emerald-200">
+                    @(cycle == "Annual" ? "Billed annually — save ~17%" : "Billed monthly")
+                </p>
+
+                <div class="mt-8 rounded-xl bg-white/10 p-5">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-200">What's included</p>
+                    <ul class="mt-3 space-y-2.5 text-sm">
+                        @foreach (var f in plan.Features)
+                        {
+                            <li class="flex items-start gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-300"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span>@f</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+
+                <a asp-controller="Home" asp-action="Pricing" class="mt-8 inline-flex items-center gap-1 text-sm text-emerald-100 transition hover:text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
+                    Back to pricing
+                </a>
+            </aside>
+
+            <!-- Registration form -->
+            <div class="p-8 lg:col-span-3 sm:p-10">
+                <div asp-validation-summary="ModelOnly"
+                     class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
+
+                @if (TempData["SetupMessage"] is string setupMsg)
+                {
+                    <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">@setupMsg</div>
+                }
+
+                <form asp-controller="Account" asp-action="Register" method="post" class="mt-6 space-y-5" novalidate>
+                    <input type="hidden" asp-for="Plan" />
+                    <input type="hidden" asp-for="BillingCycle" />
+
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <div>
+                            <label asp-for="FirstName" class="mb-1.5 block text-sm font-medium text-slate-700">First name</label>
+                            <input asp-for="FirstName" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200" />
+                            <span asp-validation-for="FirstName" class="mt-1 block text-xs text-red-600"></span>
+                        </div>
+                        <div>
+                            <label asp-for="LastName" class="mb-1.5 block text-sm font-medium text-slate-700">Last name</label>
+                            <input asp-for="LastName" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200" />
+                            <span asp-validation-for="LastName" class="mt-1 block text-xs text-red-600"></span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label asp-for="OrganizationName" class="mb-1.5 block text-sm font-medium text-slate-700">Business / organisation name</label>
+                        <input asp-for="OrganizationName" placeholder="e.g. Smith &amp; Sons Restaurants" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200" />
+                        <p class="mt-1 text-xs text-slate-400">This becomes your organisation — the umbrella for all your branches.</p>
+                        <span asp-validation-for="OrganizationName" class="mt-1 block text-xs text-red-600"></span>
+                    </div>
+
+                    <div>
+                        <label asp-for="Email" class="mb-1.5 block text-sm font-medium text-slate-700">Work email</label>
+                        <input asp-for="Email" type="email" autocomplete="email" placeholder="you@company.com" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200" />
+                        <span asp-validation-for="Email" class="mt-1 block text-xs text-red-600"></span>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <div>
+                            <label asp-for="Password" class="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
+                            <input asp-for="Password" type="password" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200" />
+                            <span asp-validation-for="Password" class="mt-1 block text-xs text-red-600"></span>
+                        </div>
+                        <div>
+                            <label asp-for="ConfirmPassword" class="mb-1.5 block text-sm font-medium text-slate-700">Confirm password</label>
+                            <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200" />
+                            <span asp-validation-for="ConfirmPassword" class="mt-1 block text-xs text-red-600"></span>
+                        </div>
+                    </div>
+
+                    <p class="rounded-lg bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500">
+                        By creating an account you agree to RestroSync's Terms of Service and Privacy Policy.
+                        You'll be taken to Stripe's secure checkout to complete your payment.
+                    </p>
+
+                    <button type="submit"
+                            class="w-full rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2">
+                        Pay ₱@price.ToString("N0") &amp; create account
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+}

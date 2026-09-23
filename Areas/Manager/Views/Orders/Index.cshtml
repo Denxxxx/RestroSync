@@ -1,42 +1,164 @@
+@model List<RestroSync.Models.Order>
 @{
-    ViewData["Title"] = "View/manage orders";
+    ViewData["Title"] = "View & manage orders";
     ViewData["ActiveMenu"] = "Orders";
+
+    var restaurant = ViewData["Restaurant"] as RestroSync.Models.Restaurant;
+    var hasRestaurant = ViewData["HasRestaurant"] is true;
+    var statusFilter = ViewData["StatusFilter"]?.ToString() ?? "All";
+    var statuses = new[] { "All", "Open", "Preparing", "Ready", "Served", "Paid", "Completed", "Cancelled" };
+
+    (string Next, string Label)? NextStep(string current) => current switch
+    {
+        "Open" => ("Preparing", "Start preparing"),
+        "Preparing" => ("Ready", "Mark ready"),
+        "Ready" => ("Served", "Mark served"),
+        "Served" => ("Paid", "Mark paid"),
+        _ => null
+    };
+}
+
+@await Html.PartialAsync("_Toast")
+
+@if (!hasRestaurant || restaurant is null)
+{
+    <div class="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No branch assigned to your account.</p>
+    </div>
+    return;
 }
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">View/manage orders</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Monitor and manage every order from ticket to check</p>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Orders</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@restaurant.RestaurantName · View and manage every order</p>
     </div>
-    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3 w-3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Static preview
-    </span>
 </div>
 
-<!-- Placeholder card -->
-<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-    <div class="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-12">
-        <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-8 w-8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-            </svg>
-        </span>
-        <div class="max-w-md">
-            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Orders</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">This section is a static placeholder for now. It will give you a live view of every order so you can step in when the floor gets busy.</p>
-        </div>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Order queue</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Kitchen tickets</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Order status</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Splits &amp; comps</span>
-        </div>
-        <a asp-area="Manager" asp-controller="Dashboard" asp-action="Index" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-            Back to Manager Overview
+<!-- Status filter + live search -->
+<div class="mt-6 flex flex-wrap items-center gap-2"
+     data-live-filter data-target="#orders-list">
+    @foreach (var s in statuses)
+    {
+        <a asp-area="Manager" asp-controller="Orders" asp-action="Index" asp-route-status="@s"
+           class="rounded-full px-4 py-1.5 text-sm font-semibold transition @(statusFilter == s ? "bg-emerald-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700")">
+            @s
         </a>
+    }
+    <div class="relative ml-auto w-full max-w-xs">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+        </span>
+        <input type="text" data-live-search placeholder="Search order #, item, table or staff…"
+               class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
     </div>
+    <button type="button" data-live-clear
+            class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+        Clear
+    </button>
+    <span class="text-sm text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
+</div>
+
+<!-- Orders -->
+<section id="orders-list" class="mt-4 space-y-4">
+    @foreach (var o in Model)
+    {
+        var isFinal = o.Status is "Paid" or "Completed" or "Cancelled";
+        var badge = o.Status switch
+        {
+            "Paid" or "Completed" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+            "Cancelled" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+            "Open" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+            _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+        };
+        var next = NextStep(o.Status);
+        var searchText = $"{o.OrderNumber} {o.Status} {o.OrderType} {o.Table?.TableNumber} {o.User?.Email} {string.Join(" ", o.Items.Select(i => i.MenuItem.MenuName))}";
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+             data-live-row data-search="@searchText">
+            <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                        <p class="font-bold text-slate-900 dark:text-white">@o.OrderNumber</p>
+                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badge">@o.Status</span>
+                    </div>
+                    <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                        @o.OrderType@(o.Table?.TableNumber is string tn ? $" · Table {tn}" : o.ReservationId.HasValue ? " · Reservation" : o.OrderType is "Takeaway" or "Delivery" ? "" : " · No table") · @o.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt") · by @(o.User?.Email ?? "staff")
+                    </p>
+                </div>
+                <p class="text-lg font-bold text-slate-900 dark:text-white">@($"₱{o.Total:N2}")</p>
+            </div>
+
+            <!-- Items -->
+            <div class="px-5 py-3">
+                <table class="w-full text-left text-sm">
+                    <tbody class="divide-y divide-slate-50 dark:divide-slate-800/60">
+                        @foreach (var item in o.Items)
+                        {
+                            <tr>
+                                <td class="py-1.5 font-medium text-slate-700 dark:text-slate-200">@item.Qty × @item.MenuItem.MenuName</td>
+                                <td class="py-1.5 text-right text-slate-500 dark:text-slate-400">@($"₱{item.UnitPrice:N2}")</td>
+                                <td class="py-1.5 text-right font-semibold text-slate-700 dark:text-slate-200">@($"₱{item.Subtotal:N2}")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (o.Items.Count == 0)
+                {
+                    <p class="py-2 text-sm text-slate-400">No line items.</p>
+                }
+                <div class="mt-1 flex items-center justify-end gap-4 border-t border-slate-100 pt-2 text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                    <span>Subtotal @($"₱{o.Subtotal:N2}")</span>
+                    <span>Tax @($"₱{o.Tax:N2}")</span>
+                    <span>Discount @($"₱{o.Discount:N2}")</span>
+                    <span class="font-semibold text-slate-700 dark:text-slate-200">Total @($"₱{o.Total:N2}")</span>
+                </div>
+            </div>
+
+            @if (!isFinal)
+            {
+                <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
+                    @if (next is not null)
+                    {
+                        <form method="post" asp-area="Manager" asp-controller="Orders" asp-action="SetStatus" asp-route-id="@o.OrderId">
+                            <input type="hidden" name="status" value="@next.Value.Next" />
+                            <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">@next.Value.Label</button>
+                        </form>
+                    }
+                    <form method="post" asp-area="Manager" asp-controller="Orders" asp-action="SetStatus" asp-route-id="@o.OrderId"
+                          data-confirm="Cancel order @o.OrderNumber? This cannot be undone." data-confirm-ok="Cancel order">
+                        <input type="hidden" name="status" value="Cancelled" />
+                        <button type="submit" class="rounded-lg border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-500/10">Cancel</button>
+                    </form>
+                </div>
+            }
+            else if (o.Status == "Paid")
+            {
+                <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
+                    <form method="post" asp-area="Manager" asp-controller="Orders" asp-action="SetStatus" asp-route-id="@o.OrderId">
+                        <input type="hidden" name="status" value="Completed" />
+                        <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">Complete order</button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+
+    @if (Model.Count == 0)
+    {
+        <div class="rounded-xl border border-dashed border-slate-300 p-12 text-center dark:border-slate-700">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No @(statusFilter == "All" ? "" : statusFilter + " ")orders found.</p>
+        </div>
+    }
+    else
+    {
+        <div data-live-empty class="hidden rounded-xl border border-dashed border-slate-300 p-12 text-center dark:border-slate-700">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No orders match your search.</p>
+        </div>
+    }
+</section>
+
+@* Orders render as cards, not a table, so the pager gets its own card to match them. *@
+<div class="mt-4 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    @await Html.PartialAsync("_TablePager", 10)
 </div>

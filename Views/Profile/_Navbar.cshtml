@@ -1,0 +1,9 @@
+@*
+    Same forwarding trick as _Sidebar.cshtml: the area layout renders "_Navbar" by name, and this
+    page lives outside every area, so the name has to resolve here first.
+*@
+@{
+    var area = ViewData["ProfileArea"] as string ?? "Staff";
+}
+
+@await Html.PartialAsync($"/Areas/{area}/Views/Shared/_Navbar.cshtml")

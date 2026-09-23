@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RestroSync</title>
+    <link rel="icon" type="image/png" href="~/images/favicon.png" />
+    <link rel="shortcut icon" href="~/favicon.ico" />
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bg-[#f6f7f5] font-sans text-slate-800 antialiased dark:bg-slate-900 dark:text-slate-100" data-sidebar="closed">
+
+    <!-- Off-canvas backdrop (mobile only) -->
+    <div id="sidebar-backdrop"
+         class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-sm lg:hidden"
+         aria-hidden="true"></div>
+
+    @await Html.PartialAsync("_Sidebar")
+
+    <div id="app-content" class="min-h-dvh lg:pl-72">
+        @await Html.PartialAsync("_Navbar")
+
+        <main class="p-4 sm:p-6 lg:p-8">
+            @RenderBody()
+        </main>
+    </div>
+
+    <!-- Custom confirmation dialog (replaces native window.confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-center justify-center p-4" aria-hidden="true" role="dialog" aria-modal="true">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-confirm-close></div>
+        <div class="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800" style="max-width: 24rem">
+            <div class="flex items-start gap-4">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-6 w-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 class="text-base font-semibold text-slate-900 dark:text-white">Are you sure?</h3>
+                    <p id="confirm-message" class="mt-1 text-sm text-slate-500 dark:text-slate-400"></p>
+                </div>
+            </div>
+            <div class="mt-5 flex items-center justify-end gap-3">
+                <button type="button" data-confirm-close
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus:ring-slate-600">
+                    Cancel
+                </button>
+                <button type="button" id="confirm-ok"
+                        class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-300 dark:bg-rose-500 dark:hover:bg-rose-400 dark:focus:ring-rose-900/50">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/js/admin-layout.js" asp-append-version="true"></script>
+    <script src="~/js/live-filter.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

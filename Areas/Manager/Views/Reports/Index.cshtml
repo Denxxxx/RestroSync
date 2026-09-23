@@ -1,42 +1,228 @@
+@model RestroSync.Models.ViewModels.ManagerReportsViewModel
 @{
     ViewData["Title"] = "View reports";
     ViewData["ActiveMenu"] = "Reports";
+
+    var maxDay = Model.ByDay.Count == 0 ? 0m : Model.ByDay.Max(d => d.Revenue);
+    var today = DateTime.UtcNow.Date;
+    var presets = new (string Label, DateTime From, DateTime To)[]
+    {
+        ("Today", today, today),
+        ("Last 7 days", today.AddDays(-6), today),
+        ("Last 30 days", today.AddDays(-29), today),
+        ("This month", new DateTime(today.Year, today.Month, 1), today)
+    };
 }
+
+@await Html.PartialAsync("_Toast")
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">View reports</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Review sales, inventory and operational insights</p>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Sales reports</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @Model.From.ToString("MMM d, yyyy") – @Model.To.ToString("MMM d, yyyy") (@Model.DayCount day(s))
+        </p>
     </div>
-    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3 w-3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Static preview
-    </span>
+    <div class="flex flex-wrap items-center gap-2">
+        <a asp-area="Manager" asp-controller="Reports" asp-action="ExportPdf" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")"
+           class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+            Download PDF
+        </a>
+        <a asp-area="Manager" asp-controller="Reports" asp-action="ExportCsv" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")"
+           class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
+            CSV
+        </a>
+    </div>
 </div>
 
-<!-- Placeholder card -->
-<div class="mt-8 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-    <div class="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-12">
-        <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-8 w-8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-            </svg>
-        </span>
-        <div class="max-w-md">
-            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Reports</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">This section is a static placeholder for now. It will give you the numbers to run the business — from daily sales to wastage and labor.</p>
+<!-- Date range -->
+<div class="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <form method="get" asp-area="Manager" asp-controller="Reports" asp-action="Index"
+          class="flex flex-wrap items-end gap-3">
+        <div>
+            <label class="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">From</label>
+            <input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")"
+                   class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-2">
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Sales reports</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Inventory reports</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Busiest periods</span>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">Export</span>
+        <div>
+            <label class="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">To</label>
+            <input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")"
+                   class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
         </div>
-        <a asp-area="Manager" asp-controller="Dashboard" asp-action="Index" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-            Back to Manager Overview
-        </a>
+        <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">
+            Generate
+        </button>
+        <div class="flex flex-wrap items-center gap-1.5">
+            @foreach (var preset in presets)
+            {
+                <a asp-area="Manager" asp-controller="Reports" asp-action="Index"
+                   asp-route-from="@preset.From.ToString("yyyy-MM-dd")" asp-route-to="@preset.To.ToString("yyyy-MM-dd")"
+                   class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                    @preset.Label
+                </a>
+            }
+        </div>
+    </form>
+</div>
+
+<!-- KPIs -->
+<div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Net revenue</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@($"₱{Model.Revenue:N2}")</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Paid &amp; completed orders</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Orders</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@Model.OrderCount</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">@Model.CancelledCount cancelled</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Average order</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@($"₱{Model.AverageOrderValue:N2}")</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Per non-cancelled order</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Items sold</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@Model.ItemsSold</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Discounts ₱@Model.DiscountTotal.ToString("N2") · Tax ₱@Model.TaxTotal.ToString("N2")</p>
+    </div>
+</div>
+
+<!-- Sales by day -->
+<div class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Sales by day</h2>
+    </div>
+    <div class="p-5">
+        @if (maxDay <= 0)
+        {
+            <p class="py-6 text-center text-sm text-slate-400">No sales in this period.</p>
+        }
+        else
+        {
+            <div class="space-y-2">
+                @foreach (var day in Model.ByDay)
+                {
+                    var pct = maxDay == 0 ? 0 : (int)Math.Round(day.Revenue * 100m / maxDay);
+                    <div class="flex items-center gap-3">
+                        <span class="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400">@day.Day.ToString("ddd, MMM d")</span>
+                        <div class="h-4 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                            <div class="h-full rounded-full bg-emerald-500" style="width:@(pct)%"></div>
+                        </div>
+                        <span class="w-28 shrink-0 text-right text-xs font-semibold text-slate-700 dark:text-slate-200">@($"₱{day.Revenue:N2}")</span>
+                        <span class="w-16 shrink-0 text-right text-xs text-slate-400 dark:text-slate-500">@day.Orders ord.</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Top items -->
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Top selling items</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Item</th>
+                        <th class="px-5 py-3 font-semibold">Category</th>
+                        <th class="px-5 py-3 text-right font-semibold">Qty</th>
+                        <th class="px-5 py-3 text-right font-semibold">Revenue</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var item in Model.TopItems)
+                    {
+                        <tr>
+                            <td class="px-5 py-3 font-medium text-slate-800 dark:text-slate-100">@item.Name</td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@item.CategoryName</td>
+                            <td class="px-5 py-3 text-right text-slate-600 dark:text-slate-300">@item.QtySold</td>
+                            <td class="px-5 py-3 text-right font-semibold text-slate-800 dark:text-slate-100">@($"₱{item.Revenue:N2}")</td>
+                        </tr>
+                    }
+                    @if (Model.TopItems.Count == 0)
+                    {
+                        <tr><td colspan="4" class="px-5 py-8 text-center text-sm text-slate-400">No items sold in this period.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Breakdowns -->
+    <div class="space-y-6">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Revenue by category</h2>
+            </div>
+            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var row in Model.ByCategory)
+                {
+                    <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                        <span class="text-slate-600 dark:text-slate-300">@row.Label</span>
+                        <span class="text-right">
+                            <span class="font-semibold text-slate-800 dark:text-slate-100">@($"₱{row.Amount:N2}")</span>
+                            <span class="ml-2 text-xs text-slate-400 dark:text-slate-500">@row.Count sold</span>
+                        </span>
+                    </li>
+                }
+                @if (Model.ByCategory.Count == 0)
+                {
+                    <li class="px-5 py-6 text-center text-sm text-slate-400">No data.</li>
+                }
+            </ul>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Order types</h2>
+            </div>
+            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var row in Model.ByOrderType)
+                {
+                    <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                        <span class="text-slate-600 dark:text-slate-300">@row.Label</span>
+                        <span class="text-right">
+                            <span class="font-semibold text-slate-800 dark:text-slate-100">@row.Count</span>
+                            <span class="ml-2 text-xs text-slate-400 dark:text-slate-500">@($"₱{row.Amount:N2}")</span>
+                        </span>
+                    </li>
+                }
+                @if (Model.ByOrderType.Count == 0)
+                {
+                    <li class="px-5 py-6 text-center text-sm text-slate-400">No data.</li>
+                }
+            </ul>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Payment methods</h2>
+            </div>
+            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var row in Model.ByPaymentMethod)
+                {
+                    <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                        <span class="text-slate-600 dark:text-slate-300">@row.Label</span>
+                        <span class="text-right">
+                            <span class="font-semibold text-slate-800 dark:text-slate-100">@row.Count</span>
+                            <span class="ml-2 text-xs text-slate-400 dark:text-slate-500">@($"₱{row.Amount:N2}")</span>
+                        </span>
+                    </li>
+                }
+                @if (Model.ByPaymentMethod.Count == 0)
+                {
+                    <li class="px-5 py-6 text-center text-sm text-slate-400">No payments in this period.</li>
+                }
+            </ul>
+        </div>
     </div>
 </div>

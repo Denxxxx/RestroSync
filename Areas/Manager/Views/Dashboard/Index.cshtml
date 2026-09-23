@@ -1,172 +1,135 @@
 @{
-    ViewData["Title"] = "Manager Overview";
+    ViewData["Title"] = "Manager Dashboard";
     ViewData["ActiveMenu"] = "Dashboard";
 
-    var today = DateTime.Today;
+    var hasRestaurant = ViewData["HasRestaurant"] is true;
+    var restaurant = ViewData["Restaurant"] as RestroSync.Models.Restaurant;
+    var revenue = (decimal?)ViewData["Revenue"] ?? 0m;
+    var todayOrders = (int?)ViewData["TodayOrders"] ?? 0;
+    var activeOrders = (int?)ViewData["ActiveOrders"] ?? 0;
+    var openTables = (int?)ViewData["OpenTables"] ?? 0;
+    var upcomingCount = (int?)ViewData["UpcomingCount"] ?? 0;
+    var upcoming = (List<RestroSync.Models.Reservation>?)ViewData["Upcoming"] ?? new List<RestroSync.Models.Reservation>();
+    var recentOrders = (List<RestroSync.Models.Order>?)ViewData["RecentOrders"] ?? new List<RestroSync.Models.Order>();
+}
 
-    string IconPath(string key) => key switch
-    {
-        "Menu" => "M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z",
-        "Tables" => "M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008ZM12 15h.008v.008H12V15Zm0 2.25h.008v.008H12v-.008ZM9.75 15h.008v.008H9.75V15Zm0 2.25h.008v.008H9.75v-.008ZM7.5 15h.008v.008H7.5V15Zm0 2.25h.008v.008H7.5v-.008Zm6.75-4.5h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V15Zm0 2.25h.008v.008h-.008v-.008Zm2.25-4.5h.008v.008H16.5v-.008Zm0 2.25h.008v.008H16.5V15Z",
-        "Orders" => "M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z",
-        "Inventory" => "M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9",
-        "Suppliers" => "M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12",
-        "Purchasing" => "M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z",
-        "Promotions" => "M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3zM6 6h.008v.008H6V6z",
-        "Customers" => "M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
-        "Reports" => "M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z",
-        _ => ""
-    };
+@await Html.PartialAsync("_Toast")
 
-    // Manager tool shortcuts — same set as the sidebar.
-    var tools = new (string Key, string Title, string Desc, string Controller)[]
-    {
-        ("Menu", "Manage menu", "Dishes, pricing & availability", "Menu"),
-        ("Tables", "Tables & reservations", "Floor plan & bookings", "Tables"),
-        ("Orders", "View/manage orders", "Track orders end-to-end", "Orders"),
-        ("Inventory", "Manage inventory", "Stock, batches & alerts", "Inventory"),
-        ("Suppliers", "Manage suppliers", "Suppliers & their terms", "Suppliers"),
-        ("Purchasing", "Approve purchases", "Review & approve POs", "Purchasing"),
-        ("Promotions", "Manage promotions", "Offers & discounts", "Promotions"),
-        ("Customers", "Manage customers", "Guests, visits & feedback", "Customers"),
-        ("Reports", "View reports", "Performance insights", "Reports"),
-    };
-
-    var pendingApprovals = new (string Number, string Supplier, decimal Total, string Eta)[]
-    {
-        ("PO-1043", "Metro Meat Co.", 61.00m, "Sep 4"),
-        ("PO-1044", "Fresh Daily Dairy", 29.20m, "Sep 5"),
-        ("PO-1046", "Mountain Bakery", 14.40m, "Sep 6"),
-    };
-
-    var inventoryAlerts = new (string Item, string Detail, string Type)[]
-    {
-        ("Grilled Chicken", "Reorder at 500 g", "Out of stock"),
-        ("Tomato", "Reorder at 30 pc", "Out of stock"),
-        ("Parmesan", "150 g / reorder 200 g", "Low stock"),
-    };
+@if (!hasRestaurant || restaurant is null)
+{
+    <div class="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">No branch assigned</h1>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Your account isn't assigned to a restaurant branch. Ask the organisation owner to add you to a branch.
+        </p>
+    </div>
+    return;
 }
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Manager Overview</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@today.ToString("dddd, MMMM d") · Run the restaurant from one place</p>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">@restaurant.RestaurantName</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@DateTime.Today.ToString("dddd, MMMM d") · Run the restaurant from one place</p>
     </div>
-    <a asp-area="Manager" asp-controller="Purchasing" asp-action="Index"
-       class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:focus:ring-emerald-900/50">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
-        </svg>
-        Approve purchases
-    </a>
+    <div class="flex items-center gap-2">
+        <a asp-area="Manager" asp-controller="Tables" asp-action="Index"
+           class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
+            Reservations
+        </a>
+        <a asp-area="Manager" asp-controller="Orders" asp-action="Index"
+           class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" /></svg>
+            Orders
+        </a>
+    </div>
 </div>
 
 <!-- KPI cards -->
 <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
         <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Today's revenue</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$4,832</p>
-        <p class="mt-2 flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3.5 w-3.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
-            </svg>
-            8% vs yesterday
-        </p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@($"₱{revenue:N2}")</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Paid orders</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Open tables</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">14 <span class="text-base font-semibold text-slate-400 dark:text-slate-500">/ 20</span></p>
-        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">6 tables available now</p>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Orders today</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@todayOrders</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">@activeOrders active right now</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Active orders</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">23</p>
-        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">9 in the kitchen queue</p>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Tables available</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@openTables</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Ready to seat guests</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Approvals pending</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">6</p>
-        <p class="mt-2 flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3.5 w-3.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-            </svg>
-            Needs your review
-        </p>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Reservations coming</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@upcomingCount</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Confirmed &amp; seated ahead</p>
     </div>
 </div>
 
-<!-- Manager tools -->
-<div class="mt-8">
-    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Manager tools</h2>
-    <p class="text-xs text-slate-400 dark:text-slate-500">Shortcuts to every area you manage</p>
-    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        @foreach (var tool in tools)
-        {
-            <a asp-area="Manager" asp-controller="@tool.Controller" asp-action="Index"
-               class="group flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-800/60 dark:hover:border-emerald-500/40">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:group-hover:bg-emerald-500/20">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="@IconPath(tool.Key)" />
-                    </svg>
-                </span>
-                <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-semibold text-slate-900 dark:text-white">@tool.Title</span>
-                    <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">@tool.Desc</span>
-                </span>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-1 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-emerald-500 dark:text-slate-600">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                </svg>
-            </a>
-        }
-    </div>
-</div>
-
-<!-- Awaiting approval + inventory alerts -->
 <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-    <!-- Pending approvals -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <!-- Upcoming reservations -->
+    <div class="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+         data-live-filter data-target="#dash-reservations" data-live-pager-always="true">
         <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Awaiting your approval</h2>
-            <a asp-area="Manager" asp-controller="Purchasing" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Review all →</a>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Upcoming reservations</h2>
+            <a asp-area="Manager" asp-controller="Tables" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Manage →</a>
         </div>
-        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-            @foreach (var po in pendingApprovals)
+        <ul id="dash-reservations" class="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
+            @foreach (var r in upcoming)
             {
-                <li class="flex items-center justify-between gap-3 px-5 py-3">
+                var tableLabel = r.ReservationTables.Count == 0 ? "No table" : string.Join(", ", r.ReservationTables.Select(t => t.Table.TableNumber));
+                <li data-live-row class="flex items-center justify-between gap-3 px-5 py-3">
                     <div class="min-w-0">
-                        <p class="font-semibold text-slate-800 dark:text-slate-100">@po.Number · @po.Supplier</p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500">ETA @po.Eta</p>
+                        <p class="font-semibold text-slate-800 dark:text-slate-100">@r.GuestName <span class="font-normal text-slate-400">· @r.PartySize pax</span></p>
+                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">@r.StartAt.ToString("MMM d, h:mm tt") · @tableLabel</p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-2">
-                        <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">Pending</span>
-                        <p class="font-semibold text-slate-900 dark:text-white">@($"${po.Total:N2}")</p>
-                    </div>
+                    <span class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @(r.Status == "Seated" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400" : "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400")">@r.Status</span>
                 </li>
             }
+            @if (upcoming.Count == 0)
+            {
+                <li class="px-5 py-8 text-center text-sm text-slate-400">No upcoming reservations.</li>
+            }
         </ul>
+        @await Html.PartialAsync("_TablePager", 15)
     </div>
 
-    <!-- Inventory alerts -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <!-- Recent orders -->
+    <div class="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+         data-live-filter data-target="#dash-orders">
         <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Inventory alerts</h2>
-            <a asp-area="Manager" asp-controller="Inventory" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Manage →</a>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent orders</h2>
+            <a asp-area="Manager" asp-controller="Orders" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">View all →</a>
         </div>
-        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-            @foreach (var a in inventoryAlerts)
+        <ul id="dash-orders" class="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
+            @foreach (var o in recentOrders)
             {
-                var badgeClass = a.Type == "Out of stock"
-                    ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
-                    : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400";
-                <li class="flex items-center justify-between gap-3 px-5 py-3">
+                var statusClass = o.Status switch
+                {
+                    "Paid" or "Completed" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                    "Cancelled" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+                    _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                };
+                <li data-live-row class="flex items-center justify-between gap-3 px-5 py-3">
                     <div class="min-w-0">
-                        <p class="font-semibold text-slate-800 dark:text-slate-100">@a.Item</p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500">@a.Detail</p>
+                        <p class="font-semibold text-slate-800 dark:text-slate-100">@o.OrderNumber · @o.Items.Sum(i => i.Qty) item(s)</p>
+                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">@o.OrderType · @(o.Table?.TableNumber ?? "Takeaway") · @o.CreatedAt.ToLocalTime().ToString("h:mm tt")</p>
                     </div>
-                    <span class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badgeClass">@a.Type</span>
+                    <div class="flex shrink-0 flex-col items-end gap-1">
+                        <p class="font-semibold text-slate-900 dark:text-white">@($"₱{o.Total:N2}")</p>
+                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@o.Status</span>
+                    </div>
                 </li>
             }
+            @if (recentOrders.Count == 0)
+            {
+                <li class="px-5 py-8 text-center text-sm text-slate-400">No orders yet today.</li>
+            }
         </ul>
+        @await Html.PartialAsync("_TablePager", 8)
     </div>
 </div>

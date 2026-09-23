@@ -1,0 +1,373 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using RestroSync.Data;
+using RestroSync.Models;
+using RestroSync.Models.ViewModels;
+using RestroSync.Services;
+
+namespace RestroSync.Controllers;
+
+/// <summary>
+/// The signed-in user's own profile: basic account information, an optional profile picture
+/// (uploaded to Cloudinary with a server-side signature) and a password change.
+///
+/// Reachable by EVERY role, and it renders inside the layout of the area the account works in so
+/// the sidebar stays put. The password rule is role-based: staff accounts (Cashier / Kitchen /
+/// Inventory) may change their password ONCE, while Manager, Owner and the platform admin may
+/// change it as often as they like.
+/// </summary>
+[Authorize]
+public class ProfileController : Controller
+{
+    /// <summary>Roles allowed to change their password without limit.</summary>
+    private static readonly string[] UnlimitedPasswordRoles = { "Manager", "Owner", "PlatformAdmin" };
+
+    /// <summary>Largest picture accepted from the browser (Cloudinary re-encodes it afterwards).</summary>
+    private const long MaxPictureBytes = 5 * 1024 * 1024;
+
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly AppDbContext _db;
+    private readonly TenantService _tenant;
+    private readonly CloudinaryService _cloudinary;
+    private readonly ILogger<ProfileController> _logger;
+
+    public ProfileController(
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
+        AppDbContext db,
+        TenantService tenant,
+        CloudinaryService cloudinary,
+        ILogger<ProfileController> logger)
+    {
+        _userManager = userManager;
+        _signInManager = signInManager;
+        _db = db;
+        _tenant = tenant;
+        _cloudinary = cloudinary;
+        _logger = logger;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        return View(await BuildViewModelAsync(user));
+    }
+
+    /// <summary>Replaces the profile picture with an uploaded image.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Picture(IFormFile? picture)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        if (picture is null || picture.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Choose an image file to upload.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (picture.Length > MaxPictureBytes)
+        {
+            TempData["ErrorMessage"] = "That picture is larger than 5 MB. Please pick a smaller one.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (picture.ContentType is null || !picture.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["ErrorMessage"] = "Only image files (JPG, PNG or WebP) can be used as a profile picture.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (!_cloudinary.IsConfigured)
+        {
+            TempData["ErrorMessage"] = "Picture uploads are not configured yet — ask the platform admin to add the Cloudinary keys.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        try
+        {
+            await using var stream = picture.OpenReadStream();
+            var upload = await _cloudinary.UploadProfilePictureAsync(
+                stream, picture.FileName, picture.ContentType, user.Id, HttpContext.RequestAborted);
+
+            // Replacing: drop the previous asset so the account's storage only ever holds the picture
+            // that is actually in use, but never lose the new one over a failed delete.
+            await DeleteCloudinaryAssetAsync(user.ProfilePicturePublicId);
+
+            user.ProfilePictureUrl = upload.SecureUrl;
+            user.ProfilePicturePublicId = upload.PublicId;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            var result = await _userManager.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                TempData["ErrorMessage"] = string.Join(" ", result.Errors.Select(e => e.Description));
+                return RedirectToAction(nameof(Index));
+            }
+
+            TempData["SuccessMessage"] = "Your profile picture was updated.";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Uploading a profile picture for user {UserId} failed.", user.Id);
+            TempData["ErrorMessage"] = ex is InvalidOperationException
+                ? $"The picture could not be uploaded — {ex.Message}"
+                : "The picture could not be uploaded. Please try again.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Removes the caller's own profile picture: the account stops pointing at the image AND the
+    /// asset is destroyed on Cloudinary, so removing a photo also frees the storage instead of
+    /// leaving an orphan behind. The initials avatar takes over on every page.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemovePicture()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        if (string.IsNullOrWhiteSpace(user.ProfilePictureUrl) && string.IsNullOrWhiteSpace(user.ProfilePicturePublicId))
+        {
+            TempData["ErrorMessage"] = "You don't have a profile picture to remove.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var previousPublicId = user.ProfilePicturePublicId;
+
+        try
+        {
+            user.ProfilePictureUrl = null;
+            user.ProfilePicturePublicId = null;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            var result = await _userManager.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                TempData["ErrorMessage"] = string.Join(" ", result.Errors.Select(e => e.Description));
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Only after the row has let go of the picture: an asset must never be destroyed while
+            // the account still points at it.
+            await DeleteCloudinaryAssetAsync(previousPublicId);
+
+            TempData["SuccessMessage"] = "Your profile picture was removed.";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Removing the profile picture of user {UserId} failed.", user.Id);
+            TempData["ErrorMessage"] = "The profile picture could not be removed. Please try again.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Changes the caller's own password. Staff may only do this once; Manager/Owner/Platform admin
+    /// have no limit.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Password(string? currentPassword, string? newPassword, string? confirmPassword)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        // Read ONCE, up front: RefreshSignInAsync (below) re-issues the sign-in cookie and swaps the
+        // request's principal, after which User.IsInRole no longer sees the membership role claims
+        // this guard just checked. Capturing the answer keeps the guard and the message consistent.
+        var unlimitedChanges = HasUnlimitedPasswordChanges();
+
+        if (!CanChangePassword(user, unlimitedChanges, out var refusal))
+        {
+            TempData["ErrorMessage"] = refusal;
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (string.IsNullOrWhiteSpace(currentPassword)
+            || string.IsNullOrWhiteSpace(newPassword)
+            || string.IsNullOrWhiteSpace(confirmPassword))
+        {
+            TempData["ErrorMessage"] = "Fill in your current password, the new password and the confirmation.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
+        {
+            TempData["ErrorMessage"] = "The new password and the confirmation do not match.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (!result.Succeeded)
+        {
+            TempData["ErrorMessage"] = string.Join(" ", result.Errors.Select(e => e.Description));
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Record the change so a staff account can never do it a second time.
+        user.PasswordChangedAt = DateTime.UtcNow;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userManager.UpdateAsync(user);
+
+        // Changing a password rotates the security stamp, which would otherwise sign the user out.
+        await _signInManager.RefreshSignInAsync(user);
+
+        TempData["SuccessMessage"] = unlimitedChanges
+            ? "Your password was changed."
+            : "Your password was changed. Staff accounts can change it once — ask your manager or owner if you need it reset again.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private async Task<ProfileViewModel> BuildViewModelAsync(ApplicationUser user)
+    {
+        var unlimited = HasUnlimitedPasswordChanges();
+        var usedSingleChange = !unlimited && user.PasswordChangedAt.HasValue;
+
+        await ApplyAreaChromeAsync(user.Id);
+
+        return new ProfileViewModel
+        {
+            FullName = user.FullName,
+            Email = user.Email ?? string.Empty,
+            RoleLabel = RoleLabel(),
+            MembershipSummary = await DescribeMembershipAsync(user.Id),
+            ProfilePictureUrl = user.ProfilePictureUrl,
+            CreatedAt = user.CreatedAt,
+            IsActive = user.IsActive,
+            PasswordChangedAt = user.PasswordChangedAt,
+            UnlimitedPasswordChanges = unlimited,
+            CanChangePassword = !usedSingleChange,
+            CanUploadPicture = true,
+            PictureUploadProblem = _cloudinary.IsConfigured
+                ? null
+                : "Picture uploads need the Cloudinary keys in appsettings.json before a photo can be saved."
+        };
+    }
+
+    /// <summary>
+    /// Renders the page inside the layout (and toast partial) of the area the account belongs to,
+    /// so the sidebar, its links and the success/error toast all behave like the rest of the app.
+    ///
+    /// The layout asks for "_Sidebar"/"_Navbar" by name, which MVC resolves relative to THIS page
+    /// (Views/Profile/…) and then Views/Shared — never inside the area folder, because the request
+    /// carries no area. Views/Profile/_Sidebar.cshtml and _Navbar.cshtml forward to the area copies,
+    /// which is why the area name is passed along as well.
+    /// </summary>
+    private async Task ApplyAreaChromeAsync(int userId)
+    {
+        var area = await _tenant.ResolveHomeAreaAsync(userId);
+        if (string.IsNullOrEmpty(area))
+        {
+            area = "Staff";
+        }
+
+        ViewData["ProfileArea"] = area;
+        ViewData["ProfileLayout"] = $"/Areas/{area}/Views/Shared/_Layout.cshtml";
+        ViewData["ProfileToast"] = $"/Areas/{area}/Views/Shared/_Toast.cshtml";
+    }
+
+    private bool HasUnlimitedPasswordChanges() => UnlimitedPasswordRoles.Any(User.IsInRole);
+
+    /// <summary>
+    /// Best-effort removal of a Cloudinary asset, used when a picture is REPLACED and when it is
+    /// REMOVED. A failure is logged and swallowed on purpose: a storage hiccup must never undo the
+    /// change the user just made (an orphaned asset can be cleaned up later, a broken profile page
+    /// cannot).
+    /// </summary>
+    private async Task DeleteCloudinaryAssetAsync(string? publicId)
+    {
+        if (string.IsNullOrWhiteSpace(publicId))
+        {
+            return;
+        }
+
+        try
+        {
+            await _cloudinary.DeleteAsync(publicId, HttpContext.RequestAborted);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not delete the Cloudinary asset {PublicId}.", publicId);
+        }
+    }
+
+    private bool CanChangePassword(ApplicationUser user, bool unlimitedChanges, out string refusal)
+    {
+        refusal = string.Empty;
+
+        if (unlimitedChanges || !user.PasswordChangedAt.HasValue)
+        {
+            return true;
+        }
+
+        refusal = "Staff accounts can change their own password once, and yours has already been changed. "
+                  + "Ask your manager or the owner to reset it for you.";
+        return false;
+    }
+
+    private string RoleLabel()
+    {
+        if (User.IsInRole("PlatformAdmin")) return "Platform admin";
+        if (User.IsInRole("Owner")) return "Owner";
+        if (User.IsInRole("Manager")) return "Manager";
+        if (User.IsInRole("Cashier")) return "Cashier";
+        if (User.IsInRole("Kitchen Staff")) return "Kitchen staff";
+        if (User.IsInRole("Inventory Staff")) return "Inventory staff";
+        return "Staff";
+    }
+
+    /// <summary>Reads the membership rows into something a human can read on the profile page.</summary>
+    private async Task<string?> DescribeMembershipAsync(int userId)
+    {
+        if (await _db.PlatformAdmins.AnyAsync(p => p.UserId == userId))
+        {
+            return "Platform administrator";
+        }
+
+        var organizations = await _db.OrganizationMembers
+            .Where(m => m.UserId == userId)
+            .Select(m => m.Organization.OrgName)
+            .ToListAsync();
+
+        if (organizations.Count > 0)
+        {
+            return "Owner of " + string.Join(", ", organizations);
+        }
+
+        var restaurants = await _db.RestaurantMembers
+            .Where(m => m.UserId == userId)
+            .Select(m => new { m.Role, m.Restaurant.RestaurantName })
+            .ToListAsync();
+
+        return restaurants.Count == 0
+            ? null
+            : string.Join(" · ", restaurants.Select(r => $"{r.Role} at {r.RestaurantName}"));
+    }
+}

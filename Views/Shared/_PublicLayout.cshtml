@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth motion-reduce:scroll-auto">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RestroSync — Restaurant management for growing restaurant groups</title>
+    <link rel="icon" type="image/png" href="~/images/favicon.png" />
+    <link rel="shortcut icon" href="~/favicon.ico" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="bg-white font-sans text-slate-800 antialiased">
+    <!-- Public nav -->
+    <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+            <a asp-controller="Home" asp-action="Index" class="flex items-center gap-3">
+                <img src="~/images/logo.png" alt="RestroSync" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
+                <span class="text-lg font-bold tracking-tight text-slate-900">RestroSync</span>
+            </a>
+
+            <nav class="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
+                <a asp-controller="Home" asp-action="Index" asp-fragment="features" class="transition hover:text-slate-900">Features</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="how-it-works" class="transition hover:text-slate-900">How it works</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="pricing" class="transition hover:text-slate-900">Pricing</a>
+            </nav>
+
+            <div class="flex items-center gap-3">
+                <a asp-controller="RestroSync" asp-action="Login"
+                   class="hidden rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 sm:block">
+                    Sign in
+                </a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="pricing"
+                   class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Start free trial
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 bg-slate-50">
+        <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-10 sm:flex-row sm:px-6 lg:px-8">
+            <div class="flex items-center gap-3">
+                <img src="~/images/logo.png" alt="RestroSync" class="h-8 w-8 rounded-lg object-cover" />
+                <div>
+                    <p class="text-sm font-bold text-slate-900">RestroSync</p>
+                    <p class="text-xs text-slate-500">Restaurant management for growing groups.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-6 text-sm text-slate-500">
+                <a asp-controller="Home" asp-action="Index" asp-fragment="features" class="transition hover:text-slate-900">Features</a>
+                <a asp-controller="Home" asp-action="Index" asp-fragment="pricing" class="transition hover:text-slate-900">Pricing</a>
+                <a asp-controller="RestroSync" asp-action="Login" class="transition hover:text-slate-900">Sign in</a>
+            </div>
+            <p class="text-xs text-slate-400">&copy; 2026 RestroSync. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Animated scrolling for the landing page section links (Features / How it works / Pricing).
+        // Clicking a link while already on the page is handled by the `scroll-smooth` class on
+        // <html>, so the page glides up or down instead of jumping. This only covers ARRIVING with
+        // a #hash from another page (a full page load, where there is nothing to glide from) and
+        // keeps the sticky header from covering the heading it scrolled to.
+        (function () {
+            function scrollToHash(hash, animated) {
+                if (!hash || hash.length < 2) return false;
+
+                var target;
+                try {
+                    target = document.querySelector(hash);
+                } catch (e) {
+                    return false; // not a valid selector — let the browser handle it
+                }
+                if (!target) return false;
+
+                // Honour the target's scroll-margin-top (scroll-mt-20) so the sticky header
+                // does not sit on top of the section heading.
+                var margin = parseFloat(window.getComputedStyle(target).scrollMarginTop) || 0;
+                var top = target.getBoundingClientRect().top + window.pageYOffset - margin;
+
+                var reduceMotion = window.matchMedia
+                    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+                try {
+                    window.scrollTo({ top: Math.max(top, 0), left: 0, behavior: (animated && !reduceMotion) ? 'smooth' : 'auto' });
+                } catch (e) {
+                    window.scrollTo(0, Math.max(top, 0)); // older browsers
+                }
+                return true;
+            }
+
+            if (window.location.hash) {
+                var hash = window.location.hash;
+                // Wait one frame so the layout is settled before measuring.
+                window.requestAnimationFrame(function () { scrollToHash(hash, true); });
+            }
+        })();
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

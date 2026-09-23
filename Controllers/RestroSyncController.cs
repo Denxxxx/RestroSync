@@ -1,28 +1,43 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RestroSync.Data;
 using RestroSync.Models;
+using RestroSync.Services;
 
 namespace RestroSync.Controllers;
 
+/// <summary>
+/// The ONE shared login page for the whole product. Every account — platform administrator,
+/// business owner and staff — is a row in the `users` table signed in with ASP.NET Core
+/// Identity. The platform_admins table marks which users are platform administrators (role
+/// separation); tenant roles come from organisation/restaurant memberships. All roles are
+/// derived from these tables, never stored as Identity roles.
+/// </summary>
 public class RestroSyncController : Controller
 {
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly TenantService _tenant;
 
-    public RestroSyncController(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager)
+    public RestroSyncController(
+        SignInManager<ApplicationUser> signInManager,
+        UserManager<ApplicationUser> userManager,
+        TenantService tenant)
     {
         _signInManager = signInManager;
         _userManager = userManager;
+        _tenant = tenant;
     }
 
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> Login(string? returnUrl = null)
     {
-        // Already signed in → go to the landing page for the user's role
-        // (Admin → Admin dashboard, Manager → Manager dashboard, others signed out).
+        // Already signed in → go to that user's home (platform admin or tenant area).
         if (User.Identity?.IsAuthenticated == true)
         {
             return await RedirectHomeAsync();
@@ -53,8 +68,11 @@ public class RestroSyncController : Controller
             return View(model);
         }
 
-        // Reject deactivated accounts (activate/deactivate management in the admin area).
-        var user = await FindByEmailAsync(model.Email);
+        var email = (model.Email ?? string.Empty).Trim().ToLowerInvariant();
+
+        // Every account — platform admin, business owner and staff — is a row in the `users`
+        // table. The platform admin is marked by a platform_admins row (role separation).
+        var user = await FindByEmailAsync(email);
         if (user is not null && !user.IsActive)
         {
             ModelState.AddModelError(string.Empty,
@@ -76,7 +94,7 @@ public class RestroSyncController : Controller
 
         if (result.Succeeded)
         {
-            return await RedirectHomeAsync();
+            return Redirect(await AreaLandingAsync(user.Id, returnUrl));
         }
 
         if (result.IsLockedOut)
@@ -101,31 +119,50 @@ public class RestroSyncController : Controller
     public async Task<IActionResult> Logout()
     {
         await _signInManager.SignOutAsync();
+        Response.Cookies.Delete(TenantService.RestaurantCookie);
         return RedirectToAction(nameof(Login));
     }
 
-    /// <summary>
-    /// Sends an authenticated user to the landing page for their role. Roles without a
-    /// dedicated area yet (e.g. Cashier / Inventory Staff) are signed out so they never
-    /// end up in an access-denied redirect loop.
-    /// </summary>
+    /// <summary>Sends an authenticated user to the landing page for their account type.</summary>
     private async Task<IActionResult> RedirectHomeAsync()
     {
-        if (User.IsInRole("Admin"))
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (int.TryParse(userId, out var id))
         {
-            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
-        }
-
-        if (User.IsInRole("Manager"))
-        {
-            return RedirectToAction("Index", "Dashboard", new { area = "Manager" });
+            var landing = await ResolveAreaAsync(id);
+            if (landing is not null)
+            {
+                return RedirectToAction("Index", "Dashboard", new { area = landing });
+            }
         }
 
         await _signInManager.SignOutAsync();
         return RedirectToAction(nameof(Login));
     }
 
-    /// <summary>Finds a user by email (case-insensitive) without the removed NormalizedEmail column.</summary>
+    /// <summary>Resolves the landing area for a user: platform admins (marked by platform_admins) →
+    /// Admin; Owner → Owner area, else restaurant role → Manager/Staff area.
+    /// The lookup itself lives in <see cref="TenantService.ResolveHomeAreaAsync"/> so the public
+    /// landing-page guard uses exactly the same rule.</summary>
+    private Task<string?> ResolveAreaAsync(int userId) => _tenant.ResolveHomeAreaAsync(userId);
+
+    private async Task<string> AreaLandingAsync(int userId, string? returnUrl)
+    {
+        var area = await ResolveAreaAsync(userId) ?? string.Empty;
+
+        // Allow a local returnUrl only when it leads back into the same area.
+        if (!string.IsNullOrWhiteSpace(returnUrl) && area.Length > 0 && returnUrl.Contains($"/{area}/", StringComparison.OrdinalIgnoreCase))
+        {
+            return returnUrl;
+        }
+
+        return area.Length > 0
+            ? Url.Action("Index", "Dashboard", new { area }) ?? "/"
+            : "/";
+    }
+
+    /// <summary>Finds a tenant user by email (case-insensitive) without the removed NormalizedEmail column.</summary>
     private Task<ApplicationUser?> FindByEmailAsync(string email) =>
         _userManager.Users.FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == email.ToLower());
 }
+

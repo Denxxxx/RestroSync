@@ -1,0 +1,214 @@
+@model RestroSync.Models.ViewModels.OrganizationsIndexViewModel
+@{
+    ViewData["Title"] = "Organizations";
+    ViewData["ActiveMenu"] = "Organizations";
+    var statuses = new[] { "All", "Active", "Pending", "Suspended", "Cancelled" };
+}
+
+@await Html.PartialAsync("_Toast")
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Organizations</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">The businesses that rent RestroSync</p>
+    </div>
+</div>
+
+<!-- Panel -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <!-- Toolbar: filters auto-apply on change (no Filter button needed) -->
+        <form method="get" id="filter-form" asp-area="Admin" asp-controller="Organizations" asp-action="Index"
+              class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </span>
+                <input type="text" name="search" id="search-input" value="@Model.Search" autocomplete="off"
+                       placeholder="Search name or slug…"
+                       class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select name="status" id="status-select" onchange="this.form.submit()"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                @foreach (var s in statuses)
+                {
+                    <option value="@s" selected="@(Model.StatusFilter == s)">@s</option>
+                }
+            </select>
+            @if (!string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.StatusFilter) || Model.PageSize != 10)
+            {
+                <a asp-area="Admin" asp-controller="Organizations" asp-action="Index" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">Clear</a>
+            }
+            <label class="ml-auto flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                Show
+                <select name="pageSize" id="page-size-select" onchange="this.form.submit()"
+                        class="rounded-lg border border-slate-300 px-2 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    @foreach (var size in new[] { 5, 10, 25, 50, 100 })
+                    {
+                        <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+                    }
+                </select>
+                entries
+            </label>
+        </form>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Organization</th>
+                        <th class="px-5 py-3 font-semibold">Owner</th>
+                        <th class="px-5 py-3 font-semibold">Branches</th>
+                        <th class="px-5 py-3 font-semibold">Plan</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 font-semibold">Created</th>
+                        <th class="px-5 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var row in Model.Items)
+                    {
+                        var badge = row.Org.Status switch
+                        {
+                            "Active" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                            "Suspended" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+                            "Cancelled" => "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+                            _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                        };
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="px-5 py-3">
+                                <p class="font-semibold text-slate-800 dark:text-slate-100">@row.Org.OrgName</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">/restrosync/@row.Org.Slug · @row.Org.BillingCycle</p>
+                            </td>
+                            <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@(row.OwnerName is null ? row.OwnerEmail ?? "—" : $"{row.OwnerName}")<br /><span class="text-xs text-slate-400">@row.OwnerEmail</span></td>
+                            <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">@row.BranchCount</td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">@row.Org.Plan</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badge">@row.Org.Status</span>
+                            </td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@row.Org.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    <a asp-area="Admin" asp-controller="Organizations" asp-action="Details" asp-route-id="@row.Org.OrgId"
+                                       data-tooltip="View details" aria-label="View details"
+                                       class="inline-flex items-center justify-center rounded-lg p-2 text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                        </svg>
+                                    </a>
+                                    @if (row.Org.Status is "Active" or "Suspended")
+                                    {
+                                        <form method="post" asp-area="Admin" asp-controller="Organizations" asp-action="ToggleStatus" asp-route-id="@row.Org.OrgId"
+                                              data-confirm="@(row.Org.Status == "Active" ? $"Suspend \"{row.Org.OrgName}\"? Staff will be blocked until you reactivate." : $"Reactivate \"{row.Org.OrgName}\"?")"
+                                              data-confirm-ok="@(row.Org.Status == "Active" ? "Suspend" : "Reactivate")">
+                                            <button type="submit"
+                                                    data-tooltip="@(row.Org.Status == "Active" ? "Suspend organization" : "Reactivate organization")"
+                                                    aria-label="@(row.Org.Status == "Active" ? "Suspend organization" : "Reactivate organization")"
+                                                    class="inline-flex items-center justify-center rounded-lg p-2 transition @(row.Org.Status == "Active" ? "text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10" : "text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10")">
+                                                @if (row.Org.Status == "Active")
+                                                {
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                                    </svg>
+                                                }
+                                                else
+                                                {
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                                    </svg>
+                                                }
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No organizations match your filters.</p>
+            </div>
+        }
+        else
+        {
+            <!-- Pager / result summary -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+                <p class="text-sm text-slate-500 dark:text-slate-400">
+                    Showing @Model.StartItem&ndash;@Model.EndItem of @Model.TotalCount
+                </p>
+                @if (Model.TotalPages > 1)
+                {
+                    <nav class="flex items-center gap-1" aria-label="Pagination">
+                        @if (Model.Page > 1)
+                        {
+                            <a asp-area="Admin" asp-controller="Organizations" asp-action="Index"
+                               asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter"
+                               asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize"
+                               class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                                Prev
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-300 dark:border-slate-800 dark:text-slate-600">Prev</span>
+                        }
+
+                        @for (var p = Math.Max(1, Model.Page - 2); p <= Math.Min(Model.TotalPages, Model.Page + 2); p++)
+                        {
+                            if (p == Model.Page)
+                            {
+                                <span class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white dark:bg-emerald-600">@p</span>
+                            }
+                            else
+                            {
+                                <a asp-area="Admin" asp-controller="Organizations" asp-action="Index"
+                                   asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter"
+                                   asp-route-page="@p" asp-route-pageSize="@Model.PageSize"
+                                   class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">@p</a>
+                            }
+                        }
+
+                        @if (Model.Page < Model.TotalPages)
+                        {
+                            <a asp-area="Admin" asp-controller="Organizations" asp-action="Index"
+                               asp-route-search="@Model.Search" asp-route-status="@Model.StatusFilter"
+                               asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize"
+                               class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                                Next
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-300 dark:border-slate-800 dark:text-slate-600">Next</span>
+                        }
+                    </nav>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        // Auto-apply search as the user types (debounced) — dropdowns submit on change already.
+        (function () {
+            var form = document.getElementById('filter-form');
+            var search = document.getElementById('search-input');
+            if (!form || !search) return;
+            var timer = null;
+            search.addEventListener('input', function () {
+                clearTimeout(timer);
+                timer = setTimeout(function () { form.submit(); }, 400);
+            });
+        })();
+    </script>
+}

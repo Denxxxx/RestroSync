@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace RestroSync.Areas.Manager.Controllers;
 
-[Authorize(Roles = "Manager")]
+[Authorize(Roles = "Manager,Owner")]
 [Area("Manager")]
 public class CustomersController : Controller
 {

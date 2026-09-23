@@ -2,13 +2,39 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using QuestPDF.Infrastructure;
 using RestroSync.Data;
 using RestroSync.Models;
+using RestroSync.Services;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// QuestPDF renders the manager's sales report. The Community licence is free for
+// organisations below the revenue threshold (see questpdf.com/license).
+QuestPDF.Settings.License = LicenseType.Community;
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddHttpContextAccessor();
+
+// SaaS helpers: tenant (organisation/branch) resolution + Stripe billing.
+builder.Services.AddScoped<RestroSync.Services.TenantService>();
+builder.Services.AddScoped<RestroSync.Services.StripeService>();
+builder.Services.AddScoped<RestroSync.Services.BillingTracker>();
+builder.Services.AddScoped<RestroSync.Services.ReportPdfService>();
+
+// Inventory stock engine: transactional receiving (auto batch creation), FEFO order
+// consumption with per-batch costing, wastage/adjustments and supplier returns.
+builder.Services.AddScoped<RestroSync.Services.InventoryStockService>();
+
+// Cloudinary (profile pictures). The upload is signed on the SERVER, so the API secret never
+// reaches the browser — the page only posts the chosen image.
+builder.Services.AddHttpClient<RestroSync.Services.CloudinaryService>();
+
+// Membership-driven roles (ERD): roles are derived from organization_members /
+// restaurant_members on every request instead of stored ASP.NET Identity roles.
+builder.Services.AddScoped<IClaimsTransformation, MembershipClaimsTransformer>();
 
 // Connect to MySQL (Laragon). AutoDetect supports both MySQL and MariaDB.
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -44,9 +70,15 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<int>>(options =>
 // Identity's default user validator queries the removed NormalizedUserName/
 // NormalizedEmail columns via FindByNameAsync/FindByEmailAsync. Replace it with a
 // validator that skips those DB lookups (email uniqueness is enforced in the
-// ManageUsersController instead).
+// controllers instead).
 builder.Services.RemoveAll<IUserValidator<ApplicationUser>>();
 builder.Services.AddScoped<IUserValidator<ApplicationUser>, AppUserValidator>();
+
+// The default claims factory reads user claims + Identity roles on every sign-in.
+// RestroSync has no Identity roles/claims (roles come from memberships), so replace
+// it with a minimal factory (id/email/stamp claims only).
+builder.Services.RemoveAll<IUserClaimsPrincipalFactory<ApplicationUser>>();
+builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, RestroSync.Services.TenantUserClaimsPrincipalFactory>();
 
 // Authentication cookie behavior.
 builder.Services.ConfigureApplicationCookie(options =>
@@ -114,7 +146,9 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
-    await DbInitializer.InitializeAsync(scope.ServiceProvider);
+    await DbInitializer.InitializeAsync(
+        scope.ServiceProvider,
+        seedDemoTenant: app.Configuration.GetValue("Demo:SeedDemoTenant", false));
 }
 
 // Configure the HTTP request pipeline.
@@ -133,6 +167,16 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
+// Public marketing landing lives at /RestroSync (the bare root / redirects to it, and the
+// shared login stays at /RestroSync/Login). This exact single-segment route is registered
+// before the area routes so /RestroSync resolves to Home/Index, while /RestroSync/Login and
+// /RestroSync/{area}/... still need more segments and are unaffected.
+app.MapControllerRoute(
+    name: "landing",
+    pattern: "RestroSync",
+    defaults: new { controller = "Home", action = "Index" })
+    .WithStaticAssets();
+
 app.MapControllerRoute(
     name: "areas",
     pattern: "RestroSync/{area:exists}/{controller=Home}/{action=Index}/{id?}")
@@ -142,6 +186,9 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
+
+// Maps attribute-routed controllers (e.g. the Stripe webhook at /api/webhooks/stripe).
+app.MapControllers();
 
 
 app.Run();

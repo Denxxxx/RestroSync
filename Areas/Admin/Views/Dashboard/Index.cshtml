@@ -1,263 +1,117 @@
+@using RestroSync.Models.ViewModels
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Platform Dashboard";
     ViewData["ActiveMenu"] = "Dashboard";
 
-    var today = DateTime.Today;
-
-    var weeklySales = new (string Day, decimal Amount)[]
-    {
-        ("Mon", 3240), ("Tue", 4120), ("Wed", 3880), ("Thu", 4510), ("Fri", 5620), ("Sat", 6890), ("Sun", 4832),
-    };
-    var weeklyMax = weeklySales.Max(w => w.Amount);
-
-    var topItems = new (string Item, string Category, int Qty, decimal Revenue)[]
-    {
-        ("Margherita Pizza", "Pizza", 142, 1775.00m),
-        ("Iced Latte", "Beverage", 168, 756.00m),
-        ("Beef Burger", "Burger", 96, 1056.00m),
-        ("Spaghetti Carbonara", "Pasta", 88, 1144.00m),
-        ("Caesar Salad", "Salad", 74, 703.00m),
-    };
-    var topMaxQty = topItems.Max(t => t.Qty);
-
-    var inventoryAlerts = new (string Item, string Type, string Detail)[]
-    {
-        ("Grilled Chicken", "Out of stock", "Reorder at 500 g"),
-        ("Tomato", "Out of stock", "Reorder at 30 pc"),
-        ("Parmesan", "Low stock", "150 g / reorder 200 g"),
-        ("Milk", "Expiring soon", "Expires Aug 22"),
-        ("Chocolate Sponge", "Expiring soon", "Expires Aug 21"),
-    };
-
-    var recentOrders = new (string Number, string Items, string Time, decimal Total, string Payment)[]
-    {
-        ("#1042", "Margherita Pizza, Iced Latte", "12:48 PM", 22.50m, "Card"),
-        ("#1041", "Beef Burger, Fries", "12:31 PM", 16.75m, "Cash"),
-        ("#1040", "Spaghetti Carbonara", "12:15 PM", 13.00m, "Card"),
-        ("#1039", "Caesar Salad, Iced Latte", "11:58 AM", 14.00m, "Card"),
-        ("#1038", "Pepperoni Pizza, Chocolate Cake", "11:40 AM", 20.00m, "Cash"),
-    };
-
-    var pendingPOs = new (string Number, string Supplier, decimal Total, string Eta)[]
-    {
-        ("PO-1043", "Metro Meat Co.", 61.00m, "Aug 22"),
-        ("PO-1044", "Fresh Daily Dairy", 29.20m, "Aug 23"),
-        ("PO-1045", "Golden Grain Distributors", 10.00m, "Aug 24"),
-        ("PO-1046", "Mountain Bakery", 14.40m, "Aug 25"),
-    };
-
-    var activePromos = new (string Name, string Discount, string Items)[]
-    {
-        ("Happy Hour", "20% off", "Pizza & drinks"),
-        ("Family Feast", "Buy 1 Get 1", "Pizza"),
-    };
+    var total = (int?)ViewData["TotalOrganizations"] ?? 0;
+    var active = (int?)ViewData["ActiveOrganizations"] ?? 0;
+    var pending = (int?)ViewData["PendingOrganizations"] ?? 0;
+    var suspended = (int?)ViewData["SuspendedOrganizations"] ?? 0;
+    var restaurants = (int?)ViewData["TotalRestaurants"] ?? 0;
+    var staff = (int?)ViewData["TotalStaffSeats"] ?? 0;
+    var mrr = (decimal?)ViewData["Mrr"] ?? 0m;
+    var planBreakdown = (List<PlanCountRow>?)ViewData["PlanBreakdown"] ?? new List<PlanCountRow>();
+    var recent = (IEnumerable<RecentOrganization>?)ViewData["Recent"] ?? Enumerable.Empty<RecentOrganization>();
 }
+
+@await Html.PartialAsync("_Toast")
 
 <!-- Header -->
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Dashboard</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@today.ToString("dddd, MMMM d") · Track your sales and performance</p>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Platform Dashboard</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@DateTime.Today.ToString("dddd, MMMM d") · Your SaaS overview</p>
     </div>
-    <button type="button"
-            class="flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:bg-slate-800 dark:hover:bg-slate-600 dark:focus:ring-slate-600">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-        </svg>
-        Add Widget
-    </button>
 </div>
 
 <!-- KPI cards -->
 <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Today's revenue</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$4,832</p>
-        <p class="mt-2 flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-3.5 w-3.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
-            </svg>
-            8% vs yesterday
-        </p>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Organizations</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@total</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">@active active · @pending pending · @suspended suspended</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Orders today</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">86</p>
-        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">12 in progress</p>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Restaurant branches</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@restaurants</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Across all tenants</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Avg order value</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$56.19</p>
-        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">$2.10 more than yesterday</p>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Staff seats</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@staff</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Restaurant team members</p>
     </div>
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Items sold</p>
-        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">312</p>
-        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Across 8 categories</p>
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Monthly recurring revenue</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@($"₱{mrr:N0}")</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Active subscriptions (estimate)</p>
     </div>
 </div>
 
-<!-- Chart + inventory alerts -->
 <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-    <!-- Weekly revenue -->
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60 lg:col-span-2">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Weekly revenue</h2>
-                <p class="text-xs text-slate-400 dark:text-slate-500">Last 7 days</p>
-            </div>
-            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">$31,092</p>
+    <!-- Plans split -->
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 pb-3 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Active plans</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Distribution across tenants</p>
         </div>
-        <div class="mt-6 flex h-44 items-end justify-between gap-2 sm:gap-3">
-            @foreach (var w in weeklySales)
+        <ul class="mt-3 space-y-4">
+            @foreach (var p in planBreakdown)
             {
-                var pct = (int)(w.Amount / weeklyMax * 100);
-                <div class="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                    <div class="flex w-full max-w-[42px] items-end justify-center">
-                        <div class="w-full rounded-t-lg bg-gradient-to-t from-emerald-600 to-emerald-400 transition-all hover:from-emerald-700 hover:to-emerald-500 dark:from-emerald-500/80 dark:to-emerald-400/60"
-                             style="height:@(pct)%"></div>
+                var pct = active == 0 ? 0 : (int)Math.Round((double)p.Active / active * 100);
+                <li>
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="font-medium text-slate-700 dark:text-slate-200">@p.Name</span>
+                        <span class="font-semibold text-slate-900 dark:text-white">@p.Active</span>
                     </div>
-                    <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500">@w.Day</span>
-                </div>
-            }
-        </div>
-    </div>
-
-    <!-- Inventory alerts -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Inventory alerts</h2>
-            <a asp-area="Admin" asp-controller="Inventory" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Manage →</a>
-        </div>
-        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-            @foreach (var a in inventoryAlerts)
-            {
-                var badgeClass = a.Type == "Out of stock"
-                    ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
-                    : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400";
-                <li class="flex items-center justify-between gap-3 px-5 py-3">
-                    <div class="min-w-0">
-                        <p class="font-semibold text-slate-800 dark:text-slate-100">@a.Item</p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500">@a.Detail</p>
+                    <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-700">
+                        <div class="h-full rounded-full bg-emerald-500" style="width:@pct%"></div>
                     </div>
-                    <span class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badgeClass">@a.Type</span>
                 </li>
             }
         </ul>
     </div>
-</div>
 
-<!-- Top items + recent orders -->
-<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-    <!-- Top selling items -->
+    <!-- Recent signups -->
     <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60 lg:col-span-2">
         <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
             <div>
-                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Top selling items</h2>
-                <p class="text-xs text-slate-400 dark:text-slate-500">Today</p>
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent signups</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">Newest tenant organizations</p>
             </div>
-            <a asp-area="Admin" asp-controller="Sales" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">View sales →</a>
+            <a asp-area="Admin" asp-controller="Organizations" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">View all →</a>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead>
                     <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
-                        <th class="px-5 py-3 font-semibold">Item</th>
-                        <th class="px-5 py-3 font-semibold">Qty sold</th>
-                        <th class="px-5 py-3 font-semibold">Revenue</th>
-                        <th class="px-5 py-3 font-semibold">Share</th>
+                        <th class="px-5 py-3 font-semibold">Organization</th>
+                        <th class="px-5 py-3 font-semibold">Owner</th>
+                        <th class="px-5 py-3 font-semibold">Plan</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 font-semibold">Signed up</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                    @foreach (var t in topItems)
+                    @foreach (var o in recent)
                     {
-                        var pct = (int)((double)t.Qty / topMaxQty * 100);
+                        var badge = o.Status == "Active" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                            : o.Status == "Suspended" ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
+                            : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400";
                         <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="px-5 py-3 font-semibold text-slate-800 dark:text-slate-100">@o.OrgName</td>
+                            <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@o.OwnerEmail</td>
                             <td class="px-5 py-3">
-                                <p class="font-semibold text-slate-800 dark:text-slate-100">@t.Item</p>
-                                <p class="text-xs text-slate-400 dark:text-slate-500">@t.Category</p>
+                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">@o.Plan</span>
                             </td>
-                            <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">@t.Qty</td>
-                            <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white">@($"${t.Revenue:N2}")</td>
                             <td class="px-5 py-3">
-                                <div class="h-1.5 w-24 rounded-full bg-slate-100 dark:bg-slate-700">
-                                    <div class="h-full rounded-full bg-emerald-500" style="width:@(pct)%"></div>
-                                </div>
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badge">@o.Status</span>
                             </td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@(((DateTime)o.CreatedAt).ToLocalTime().ToString("MMM d, yyyy"))</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
     </div>
-
-    <!-- Recent orders -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <div class="border-b border-slate-100 p-5 dark:border-slate-800">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent orders</h2>
-            <p class="text-xs text-slate-400 dark:text-slate-500">Latest transactions</p>
-        </div>
-        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-            @foreach (var o in recentOrders)
-            {
-                <li class="flex items-center justify-between gap-3 px-5 py-3">
-                    <div class="min-w-0">
-                        <p class="font-semibold text-slate-800 dark:text-slate-100">@o.Number</p>
-                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">@o.Items · @o.Time</p>
-                    </div>
-                    <div class="flex shrink-0 flex-col items-end">
-                        <p class="font-semibold text-slate-900 dark:text-white">@($"${o.Total:N2}")</p>
-                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">@o.Payment</span>
-                    </div>
-                </li>
-            }
-        </ul>
-    </div>
 </div>
-
-<!-- Pending POs + active promotions -->
-<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-    <!-- Pending purchase orders -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Pending purchase orders</h2>
-            <a asp-area="Admin" asp-controller="Purchasing" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">View all →</a>
-        </div>
-        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-            @foreach (var po in pendingPOs)
-            {
-                <li class="flex items-center justify-between gap-3 px-5 py-3">
-                    <div class="min-w-0">
-                        <p class="font-semibold text-slate-800 dark:text-slate-100">@po.Number · @po.Supplier</p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500">ETA @po.Eta</p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-2">
-                        <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">Pending</span>
-                        <p class="font-semibold text-slate-900 dark:text-white">@($"${po.Total:N2}")</p>
-                    </div>
-                </li>
-            }
-        </ul>
-    </div>
-
-    <!-- Active promotions -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-        <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Active promotions</h2>
-            <a asp-area="Admin" asp-controller="Promotions" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Manage →</a>
-        </div>
-        <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-            @foreach (var p in activePromos)
-            {
-                <li class="flex items-center justify-between gap-3 px-5 py-3">
-                    <div class="min-w-0">
-                        <p class="font-semibold text-slate-800 dark:text-slate-100">@p.Name</p>
-                        <p class="text-xs text-slate-400 dark:text-slate-500">@p.Items</p>
-                    </div>
-                    <span class="inline-flex shrink-0 items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">@p.Discount</span>
-                </li>
-            }
-        </ul>
-    </div>
-</div>
-

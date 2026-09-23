@@ -1,0 +1,316 @@
+@model RestroSync.Models.ViewModels.CashierPaymentViewModel
+@{
+    ViewData["Title"] = "Take payment";
+    ViewData["ActiveMenu"] = "Orders";
+
+    var order = Model.Order;
+    var restaurant = Model.Restaurant;
+    var total = order.Total.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    const string TileBase = "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition";
+
+    string Icon(string method) => method switch
+    {
+        "GCash" => "M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3",
+        "Maya" => "M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3",
+        "Card" => "M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z",
+        _ => "M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"
+    };
+}
+
+@await Html.PartialAsync("_Toast")
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Take payment</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@order.OrderNumber · @restaurant.RestaurantName</p>
+    </div>
+    <a asp-area="Staff" asp-controller="Orders" asp-action="Details" asp-route-id="@order.OrderId"
+       class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+        Back to bill
+    </a>
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+
+    <!-- Bill summary -->
+    <div class="lg:col-span-2">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">What the guest owes</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">
+                    @order.OrderType@(order.Table is null ? "" : $" · Table {order.Table.TableNumber}")
+                    @if (!string.IsNullOrWhiteSpace(order.CustomerName))
+                    {
+                        <span> · @order.CustomerName</span>
+                    }
+                </p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var line in order.Items)
+                        {
+                            <tr>
+                                <td class="px-5 py-3 font-medium text-slate-800 dark:text-slate-100">@line.Qty × @line.MenuItem.MenuName</td>
+                                <td class="px-5 py-3 text-right text-slate-600 dark:text-slate-300">@($"₱{line.UnitPrice:N2}")</td>
+                                <td class="px-5 py-3 text-right font-semibold text-slate-800 dark:text-slate-100">@($"₱{line.Subtotal:N2}")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="space-y-2 border-t border-slate-100 p-5 dark:border-slate-800">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500 dark:text-slate-400">Subtotal</span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-100">@($"₱{order.Subtotal:N2}")</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500 dark:text-slate-400">
+                        @if (order.Promotion is null)
+                        {
+                            <span>Discount</span>
+                        }
+                        else
+                        {
+                            <span>Promotion · @order.Promotion.PromotionName</span>
+                        }
+                    </span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-100">−@($"₱{order.Discount:N2}")</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500 dark:text-slate-400">Tax (12%)</span>
+                    <span class="font-semibold text-slate-800 dark:text-slate-100">@($"₱{order.Tax:N2}")</span>
+                </div>
+                <div class="flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
+                    <span class="text-base font-bold text-slate-900 dark:text-white">Amount due</span>
+                    <span class="text-2xl font-bold text-emerald-700 dark:text-emerald-400">@($"₱{order.Total:N2}")</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Offers the guest can still avail before paying -->
+        @if (Model.EligiblePromotions.Count > 0)
+        {
+            <div class="mt-4 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+                <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Promotion</h2>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">Let the guest avail an offer before taking payment</p>
+                </div>
+                <form method="post" asp-area="Staff" asp-controller="Orders" asp-action="ApplyPromotion" asp-route-id="@order.OrderId"
+                      class="flex flex-wrap items-end gap-2 p-5">
+                    <div class="min-w-0 flex-1">
+                        <label for="promotion" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Apply a promotion</label>
+                        <select id="promotion" name="promotionId"
+                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                            @foreach (var promotion in Model.EligiblePromotions)
+                            {
+                                <option value="@promotion.PromotionId" selected="@(order.PromotionId == promotion.PromotionId)">
+                                    @promotion.DisplayName · @promotion.Label · −@($"₱{promotion.Amount:N2}")
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                        Apply
+                    </button>
+                </form>
+            </div>
+        }
+
+        <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+            <p class="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mt-0.5 h-4 w-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
+                Confirming the payment also <span class="font-semibold">completes</span> the order, which deducts the recipe ingredients from inventory. If an ingredient is short, the sale is refused and nothing is charged.
+            </p>
+        </div>
+    </div>
+
+    <!-- Payment -->
+    <div>
+        <form method="post" asp-area="Staff" asp-controller="Orders" asp-action="Pay" asp-route-id="@order.OrderId"
+              id="payment-form" data-total="@total" data-validate
+              class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Payment method</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">Choose how the guest is paying</p>
+            </div>
+
+            <div class="space-y-4 p-5">
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    @foreach (var method in RestroSync.Models.ViewModels.CashierPaymentMethods.All)
+                    {
+                        var isDefault = method == Model.Method;
+                        <label data-method-tile="@method"
+                               data-cls-active="@TileBase border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200 dark:border-emerald-500 dark:bg-emerald-500/10"
+                               data-cls-idle="@TileBase border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900/40 dark:hover:border-slate-600"
+                               class="@TileBase @(isDefault ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200 dark:border-emerald-500 dark:bg-emerald-500/10" : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900/40 dark:hover:border-slate-600")">
+                            <input type="radio" name="method" value="@method" class="sr-only" checked="@isDefault" />
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="@Icon(method)" />
+                            </svg>
+                            <span class="min-w-0">
+                                <span class="block text-sm font-semibold text-slate-800 dark:text-slate-100">@method</span>
+                                <span class="block text-xs text-slate-400 dark:text-slate-500">@RestroSync.Models.ViewModels.CashierPaymentMethods.Hint(method)</span>
+                            </span>
+                        </label>
+                    }
+                </div>
+
+                <!-- Cashless reference -->
+                <div id="reference-row" class="hidden">
+                    <label for="reference" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                        Reference / approval number <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="reference" name="reference" maxlength="100" value="@Model.Reference" placeholder="e.g. 0123456789012"
+                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Printed on the guest's receipt or terminal slip.</p>
+                    <p data-field-error="reference" class="mt-1 hidden text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+                </div>
+
+                <!-- Cash tendered -->
+                <div id="cash-row" class="space-y-2">
+                    <label for="tendered" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Cash received</label>
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400">₱</span>
+                        <input type="number" id="tendered" name="tendered" min="0" step="0.01" value="@total"
+                               class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-right text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    </div>
+                    <p data-field-error="tendered" class="mt-1 hidden text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-tender="@total" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">Exact</button>
+                        <button type="button" data-tender="500" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">₱500</button>
+                        <button type="button" data-tender="1000" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">₱1,000</button>
+                        <button type="button" data-tender="2000" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">₱2,000</button>
+                    </div>
+                    <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900/40">
+                        <span class="text-sm text-slate-500 dark:text-slate-400">Change</span>
+                        <span id="change" class="text-base font-bold text-slate-800 dark:text-slate-100">₱0.00</span>
+                    </div>
+                </div>
+
+                <p id="pay-error" class="hidden rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-500/10 dark:text-rose-400"></p>
+
+                <button type="submit"
+                        class="w-full rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                    Confirm payment · @($"₱{order.Total:N2}")
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+
+            var form = document.getElementById('payment-form');
+            var total = parseFloat(form.getAttribute('data-total'));
+            var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-method-tile]'));
+            var referenceRow = document.getElementById('reference-row');
+            var reference = document.getElementById('reference');
+            var cashRow = document.getElementById('cash-row');
+            var tendered = document.getElementById('tendered');
+            var changeLabel = document.getElementById('change');
+            var errorBox = document.getElementById('pay-error');
+
+            function money(value) {
+                var rounded = Math.round(value * 100) / 100;
+                return '₱' + rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function selectedMethod() {
+                var checked = form.querySelector('input[name="method"]:checked');
+                return checked ? checked.value : 'Cash';
+            }
+
+            function showError(message) {
+                if (!message) {
+                    errorBox.classList.add('hidden');
+                    errorBox.textContent = '';
+                    return;
+                }
+                errorBox.textContent = message;
+                errorBox.classList.remove('hidden');
+            }
+
+            function paintTiles() {
+                var current = selectedMethod();
+                tiles.forEach(function (tile) {
+                    var active = tile.getAttribute('data-method-tile') === current;
+                    tile.className = active ? tile.getAttribute('data-cls-active') : tile.getAttribute('data-cls-idle');
+                });
+
+                var cash = current === 'Cash';
+                referenceRow.classList.toggle('hidden', cash);
+                cashRow.classList.toggle('hidden', !cash);
+                reference.required = !cash;
+                tendered.required = cash;
+
+                updateChange();
+            }
+
+            function updateChange() {
+                if (selectedMethod() !== 'Cash') {
+                    showError('');
+                    return;
+                }
+
+                var received = parseFloat(tendered.value);
+                if (isNaN(received)) { received = 0; }
+
+                var change = received - total;
+                changeLabel.textContent = money(change > 0 ? change : 0);
+
+                var shortfall = change < 0 ? 'Cash received is ' + money(-change) + ' short of the amount due.' : '';
+                showError(shortfall);
+
+                // Mirror the shortfall under the field itself when the page script is wired up.
+                if (form.rsFieldError) { form.rsFieldError(tendered, shortfall); }
+            }
+
+            tiles.forEach(function (tile) {
+                tile.addEventListener('click', function () {
+                    var radio = tile.querySelector('input[type="radio"]');
+                    if (radio) { radio.checked = true; }
+                    paintTiles();
+                });
+            });
+
+            Array.prototype.forEach.call(document.querySelectorAll('[data-tender]'), function (button) {
+                button.addEventListener('click', function () {
+                    tendered.value = button.getAttribute('data-tender');
+                    updateChange();
+                });
+            });
+
+            tendered.addEventListener('input', updateChange);
+
+            form.addEventListener('submit', function (event) {
+                var method = selectedMethod();
+
+                if (method !== 'Cash' && !(reference.value || '').trim()) {
+                    event.preventDefault();
+                    showError('Enter the ' + method + ' reference or approval number.');
+                    reference.focus();
+                    return;
+                }
+
+                if (method === 'Cash') {
+                    var received = parseFloat(tendered.value);
+                    if (isNaN(received) || received < total) {
+                        event.preventDefault();
+                        showError('Cash received must cover the amount due of ' + money(total) + '.');
+                        tendered.focus();
+                    }
+                }
+            });
+
+            paintTiles();
+        })();
+    </script>
+}

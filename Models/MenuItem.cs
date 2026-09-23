@@ -8,6 +8,8 @@ public class MenuItem
 {
     public int MenuItemId { get; set; }
 
+    public int RestaurantId { get; set; }
+
     public int CategoryId { get; set; }
 
     public string MenuName { get; set; } = string.Empty;
@@ -32,5 +34,9 @@ public class MenuItem
 
     public Category Category { get; set; } = null!;
 
+    public Restaurant Restaurant { get; set; } = null!;
+
     public ICollection<MenuIngredient> Ingredients { get; set; } = new List<MenuIngredient>();
+
+    public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
 }

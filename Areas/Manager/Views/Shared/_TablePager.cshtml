@@ -1,0 +1,53 @@
+@model int
+@*
+    Client-side pager for the Manager list pages. It is driven by wwwroot/js/live-filter.js,
+    so it must sit in the same card as (or near) the [data-live-filter] toolbar:
+
+        <div class="rounded-xl border ...">          <- card
+            <div ... data-live-filter data-target="#x-table">   toolbar
+            <div class="overflow-x-auto"><table id="x-table">...</table></div>
+            @await Html.PartialAsync("_TablePager", 10)
+        </div>
+
+    The pager renders nothing until pagination is wired up by the script, and stays hidden
+    while the filtered rows fit on a single page. Page size comes from the model. To keep the
+    strip visible even on a single page (so the control is discoverable), add
+    data-live-pager-always="true" to the [data-live-filter] root.
+*@
+<div class="hidden flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-slate-800"
+     data-live-pager data-live-page-size="@Model" role="navigation" aria-label="Table pagination">
+    <p class="text-xs text-slate-400 dark:text-slate-500">
+        Showing <span class="font-semibold text-slate-600 dark:text-slate-300" data-live-row-start>0</span>–<span class="font-semibold text-slate-600 dark:text-slate-300" data-live-row-end>0</span>
+        of <span class="font-semibold text-slate-600 dark:text-slate-300" data-live-row-total>0</span>
+        · Page <span class="font-semibold text-slate-600 dark:text-slate-300" data-live-page-label>1</span> of <span data-live-page-total>1</span>
+    </p>
+
+    <div class="flex items-center gap-1">
+        <button type="button" data-live-prev
+                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
+            Prev
+        </button>
+
+        <span data-live-pages class="flex items-center gap-1"></span>
+
+        <button type="button" data-live-next
+                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            Next
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+        </button>
+    </div>
+
+    @* Templates cloned by the script so the Tailwind classes are always emitted by the CSS build. *@
+    <template data-live-page-template>
+        <button type="button" data-live-page-button
+                class="min-w-[2.25rem] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"></button>
+    </template>
+    <template data-live-page-active-template>
+        <button type="button" data-live-page-button aria-current="page"
+                class="min-w-[2.25rem] rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white shadow transition"></button>
+    </template>
+    <template data-live-page-gap-template>
+        <span class="px-1 text-sm text-slate-400 dark:text-slate-500">…</span>
+    </template>
+</div>
