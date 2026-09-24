@@ -46,16 +46,19 @@ public class TenantService
 
     /// <summary>
     /// Resolves the area a signed-in user belongs to: platform admins (marked by a
-    /// platform_admins row) → Admin, organisation owners → Owner, otherwise the highest
-    /// restaurant role → Manager / Staff. Returns null when the account has no membership
-    /// at all. Single source of truth for "where does this user belong?" — used by the login
-    /// redirect and by the public-page guard that keeps signed-in users off the landing page.
+    /// platform_admins row) → Admin, organisation owners → Owner, then the highest restaurant
+    /// role → Manager / CashierStaff / KitchenStaff / InventoryStaff. Each staff role has its own
+    /// area, and a person holding several staff roles lands on the first match in this order:
+    /// Cashier, Kitchen, Inventory (the others stay reachable by URL — authorisation is by role).
+    /// Returns null when the account has no membership at all. Single source of truth for
+    /// "where does this user belong?" — used by the login redirect, the public-page guard that
+    /// keeps signed-in users off the landing page, and the profile page's area chrome.
     /// </summary>
     public async Task<string?> ResolveHomeAreaAsync(int userId)
     {
         if (await _db.PlatformAdmins.AsNoTracking().AnyAsync(p => p.UserId == userId))
         {
-            return "Admin";
+            return AuthAreas.Admin;
         }
 
         var orgRole = await _db.OrganizationMembers
@@ -65,7 +68,7 @@ public class TenantService
 
         if (orgRole == AuthRoles.Owner)
         {
-            return "Owner";
+            return AuthAreas.Owner;
         }
 
         var restaurantRoles = await _db.RestaurantMembers
@@ -75,12 +78,22 @@ public class TenantService
 
         if (restaurantRoles.Contains(AuthRoles.Manager))
         {
-            return "Manager";
+            return AuthAreas.Manager;
         }
 
-        if (restaurantRoles.Any(r => r is AuthRoles.Cashier or AuthRoles.KitchenStaff or AuthRoles.InventoryStaff))
+        if (restaurantRoles.Contains(AuthRoles.Cashier))
         {
-            return "Staff";
+            return AuthAreas.CashierStaff;
+        }
+
+        if (restaurantRoles.Contains(AuthRoles.KitchenStaff))
+        {
+            return AuthAreas.KitchenStaff;
+        }
+
+        if (restaurantRoles.Contains(AuthRoles.InventoryStaff))
+        {
+            return AuthAreas.InventoryStaff;
         }
 
         return null;

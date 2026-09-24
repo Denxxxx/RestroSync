@@ -1,0 +1,162 @@
+@{
+    ViewData["Title"] = "Kitchen Board";
+    ViewData["ActiveMenu"] = "Dashboard";
+
+    var restaurant = ViewData["Restaurant"] as RestroSync.Models.Restaurant;
+    var hasRestaurant = ViewData["HasRestaurant"] is true;
+    var todayOrders = (List<RestroSync.Models.Order>?)ViewData["TodayOrders"] ?? new List<RestroSync.Models.Order>();
+    var tickets = (List<RestroSync.Models.Order>?)ViewData["ActiveTickets"] ?? new List<RestroSync.Models.Order>();
+    var readyCount = (int?)ViewData["ReadyCount"] ?? 0;
+
+    var roleLabel = User.IsInRole("Owner") ? "Owner" : User.IsInRole("Manager") ? "Manager" : "Kitchen Staff";
+    var canMoveTickets = User.IsInRole("Kitchen Staff");
+}
+
+@await Html.PartialAsync("_Toast")
+
+@if (!hasRestaurant || restaurant is null)
+{
+    <div class="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">No branch assigned</h1>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Your account isn't assigned to a restaurant branch. Ask the organisation owner to add you to a branch.
+        </p>
+    </div>
+    return;
+}
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Kitchen board</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @restaurant.RestaurantName · @DateTime.Today.ToString("dddd, MMMM d") · Signed in as @roleLabel
+        </p>
+    </div>
+    <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
+            @tickets.Count(o => o.Status == "Open") waiting
+        </span>
+        <span class="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+            @readyCount ready to serve
+        </span>
+    </div>
+</div>
+
+@if (!canMoveTickets)
+{
+    <div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300" role="note">
+        Tickets are shown read-only for your role — Kitchen Staff start and finish them.
+    </div>
+}
+
+<!-- Tickets (oldest first: work the queue from the front) -->
+@if (tickets.Count == 0)
+{
+    <div class="mt-6 rounded-xl border border-dashed border-slate-300 p-12 text-center dark:border-slate-700">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Kitchen is all caught up — no active tickets.</p>
+        <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">New orders appear here the moment the cashier opens a bill.</p>
+    </div>
+}
+else
+{
+    <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        @foreach (var o in tickets)
+        {
+            var placedAt = o.CreatedAt.ToLocalTime();
+            var minutes = (int)Math.Max(0, (DateTime.UtcNow - o.CreatedAt).TotalMinutes);
+            <div class="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-800/60 @(o.Status == "Ready" ? "border-emerald-200 dark:border-emerald-800/60" : o.Status == "Preparing" ? "border-amber-200 dark:border-amber-800/60" : "border-slate-200 dark:border-slate-700/60")">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="font-bold text-slate-900 dark:text-white">@o.OrderNumber</p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500">
+                            @o.OrderType@(o.Table?.TableNumber is string t ? $" · Table {t}" : "")@(string.IsNullOrWhiteSpace(o.CustomerName) ? "" : $" · {o.CustomerName}")
+                        </p>
+                        <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                            @placedAt.ToString("h:mm tt") · @(minutes < 60 ? $"{minutes} min ago" : $"{minutes / 60} h {minutes % 60} min ago")
+                        </p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @(o.Status == "Ready" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400" : o.Status == "Preparing" ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")">@o.Status</span>
+                </div>
+
+                <ul class="mt-4 space-y-1 border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
+                    @foreach (var item in o.Items)
+                    {
+                        <li class="flex items-center justify-between text-slate-700 dark:text-slate-200">
+                            <span>@item.Qty × @item.MenuItem.MenuName</span>
+                        </li>
+                    }
+                </ul>
+
+                @if (!string.IsNullOrWhiteSpace(o.Notes))
+                {
+                    <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">@o.Notes</p>
+                }
+
+                <div class="mt-4">
+                    @if (!canMoveTickets)
+                    {
+                        <p class="rounded-lg bg-slate-50 py-2 text-center text-sm font-medium text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">Read-only</p>
+                    }
+                    else if (o.Status == "Preparing")
+                    {
+                        <form method="post" asp-area="KitchenStaff" asp-controller="Dashboard" asp-action="MarkOrder" asp-route-id="@o.OrderId">
+                            <input type="hidden" name="status" value="Ready" />
+                            <button type="submit" class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">Mark ready</button>
+                        </form>
+                    }
+                    else if (o.Status == "Ready")
+                    {
+                        <p class="rounded-lg bg-emerald-50 py-2 text-center text-sm font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Ready to serve</p>
+                    }
+                    else if (o.Status == "Open")
+                    {
+                        <form method="post" asp-area="KitchenStaff" asp-controller="Dashboard" asp-action="MarkOrder" asp-route-id="@o.OrderId">
+                            <input type="hidden" name="status" value="Preparing" />
+                            <button type="submit" class="w-full rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-400">Start preparing</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- Paid/served earlier today, for context -->
+@{
+    var finished = todayOrders.Where(o => o.Status is "Served" or "Completed" or "Paid" or "Cancelled").ToList();
+}
+@if (finished.Count > 0)
+{
+    <div class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Off the board today</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Served, settled or cancelled orders — no action needed</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        <th class="px-5 py-3 font-semibold">Order</th>
+                        <th class="px-5 py-3 font-semibold">Table / Type</th>
+                        <th class="px-5 py-3 font-semibold">Items</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var o in finished.OrderByDescending(o => o.CreatedAt))
+                    {
+                        <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">@o.OrderNumber</td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@(o.Table?.TableNumber is string t ? $"Table {t}" : o.OrderType)</td>
+                            <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@string.Join(", ", o.Items.Select(i => $"{i.Qty}× {i.MenuItem.MenuName}"))</td>
+                            <td class="px-5 py-3">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @(o.Status == "Cancelled" ? "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400")">@o.Status</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

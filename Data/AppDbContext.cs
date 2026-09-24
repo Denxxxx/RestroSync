@@ -369,8 +369,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
             e.Property(x => x.ReceivingNumber).HasMaxLength(50).IsRequired();
             e.Property(x => x.Status).HasMaxLength(20).IsRequired();
             e.Property(x => x.Notes).HasMaxLength(500);
+            // Goods-receipt paperwork: the supplier's invoice reference and whether it is settled.
+            e.Property(x => x.SupplierInvoiceNumber).HasMaxLength(100);
+            e.Property(x => x.PaymentStatus).HasMaxLength(20).IsRequired();
+            e.Property(x => x.AmountPaid).HasPrecision(18, 2);
             e.HasIndex(x => x.ReceivingNumber);
             e.HasIndex(x => x.PurchaseId);
+            e.HasIndex(x => x.SupplierId);
         });
 
         b.Entity<ReceivingItem>(e =>

@@ -9,6 +9,20 @@ public static class AuthSchemes
 }
 
 /// <summary>
+/// Area names. Each staff role has its own area so its screens, sidebar and dashboard are its
+/// own files — the roles themselves are unchanged (they still come from membership rows).
+/// </summary>
+public static class AuthAreas
+{
+    public const string Admin = "Admin";
+    public const string Owner = "Owner";
+    public const string Manager = "Manager";
+    public const string CashierStaff = "CashierStaff";
+    public const string KitchenStaff = "KitchenStaff";
+    public const string InventoryStaff = "InventoryStaff";
+}
+
+/// <summary>
 /// Role values are derived from memberships (organization_members / restaurant_members)
 /// exactly like the tenant ERD — they are not stored as ASP.NET Identity roles.
 /// </summary>

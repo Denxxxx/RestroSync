@@ -68,7 +68,8 @@ public sealed class InventoryStockService
     /// <see cref="ConfirmReceivingAsync"/>.
     /// </summary>
     public async Task<ReceivingResult> CreateReceivingAsync(
-        int restaurantId, int purchaseId, int userId, IReadOnlyList<ReceivingLineInput> lines, string? notes)
+        int restaurantId, int purchaseId, int userId, IReadOnlyList<ReceivingLineInput> lines, string? notes,
+        string? supplierInvoiceNumber = null)
     {
         if (lines is null || lines.Count == 0)
         {
@@ -98,6 +99,12 @@ public sealed class InventoryStockService
             ReceivedByUserId = userId,
             ReceivingNumber = await NextNumberAsync(restaurantId, "RCV"),
             Status = "DRAFT",
+            // Paperwork taken down at the door: the supplier's invoice reference, and the fact that
+            // nothing has been paid for this delivery yet.
+            SupplierInvoiceNumber = string.IsNullOrWhiteSpace(supplierInvoiceNumber)
+                ? null
+                : InputSanitizer.SanitizeText(supplierInvoiceNumber, 100),
+            PaymentStatus = "UNPAID",
             Notes = string.IsNullOrWhiteSpace(notes) ? null : InputSanitizer.SanitizeText(notes, 500),
             CreatedAt = DateTime.UtcNow
         };
@@ -252,6 +259,76 @@ public sealed class InventoryStockService
 
         receiving.Status = "CANCELLED";
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>The value of a goods receipt: the sum of its lines at the price actually paid.</summary>
+    public async Task<decimal> GetReceivingTotalAsync(int restaurantId, int receivingId)
+    {
+        var lines = await _db.ReceivingItems
+            .AsNoTracking()
+            .Where(i => i.ReceivingId == receivingId && i.RestaurantId == restaurantId)
+            .Select(i => new { i.QtyReceived, i.UnitCost })
+            .ToListAsync();
+
+        return lines.Sum(l => l.QtyReceived * l.UnitCost);
+    }
+
+    /// <summary>
+    /// Records the supplier paperwork for a goods receipt: their invoice reference and how far the
+    /// delivery has been settled (UNPAID / PARTIAL / PAID). This is bookkeeping only — no batch,
+    /// movement or stock quantity is touched, so it can be changed at any time without rewriting
+    /// inventory history.
+    /// </summary>
+    public async Task<decimal> SetReceivingPaymentAsync(
+        int restaurantId, int receivingId, string paymentStatus, string? supplierInvoiceNumber, decimal amountPaid)
+    {
+        var status = (paymentStatus ?? string.Empty).Trim().ToUpperInvariant();
+        if (status is not ("UNPAID" or "PARTIAL" or "PAID"))
+        {
+            throw new InvalidOperationException("Payment status must be Unpaid, Partially paid or Paid.");
+        }
+
+        var receiving = await _db.Receivings
+            .Include(r => r.Items)
+            .FirstOrDefaultAsync(r => r.ReceivingId == receivingId && r.RestaurantId == restaurantId)
+            ?? throw new InvalidOperationException("Receiving not found on this branch.");
+
+        if (receiving.Status != "CONFIRMED")
+        {
+            throw new InvalidOperationException("Only a confirmed goods receipt can be settled.");
+        }
+
+        var total = receiving.Items.Sum(i => i.QtyReceived * i.UnitCost);
+        var now = DateTime.UtcNow;
+
+        receiving.SupplierInvoiceNumber = string.IsNullOrWhiteSpace(supplierInvoiceNumber)
+            ? null
+            : InputSanitizer.SanitizeText(supplierInvoiceNumber, 100);
+
+        switch (status)
+        {
+            case "PAID":
+                receiving.PaymentStatus = "PAID";
+                receiving.AmountPaid = total;
+                receiving.PaidAt = now;
+                break;
+
+            case "PARTIAL":
+                // Never let the paid amount drift outside 0..total.
+                receiving.AmountPaid = Math.Clamp(amountPaid, 0m, total);
+                receiving.PaymentStatus = receiving.AmountPaid >= total && total > 0 ? "PAID" : "PARTIAL";
+                receiving.PaidAt = receiving.PaymentStatus == "PAID" ? now : null;
+                break;
+
+            default:
+                receiving.PaymentStatus = "UNPAID";
+                receiving.AmountPaid = 0m;
+                receiving.PaidAt = null;
+                break;
+        }
+
+        await _db.SaveChangesAsync();
+        return total;
     }
 
     // ============================================================ CONSUMPTION

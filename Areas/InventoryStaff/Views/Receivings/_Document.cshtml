@@ -1,0 +1,145 @@
+@model RestroSync.Models.ViewModels.StaffGoodsReceiptViewModel
+@*
+    The goods-receipt document itself, shared by the on-screen preview (Details) and the
+    server-rendered print sheet (Print) so the two can never drift apart. Everything here comes
+    from the view model, which the controller builds from the database on every request.
+*@
+@{
+    var receivedAt = (Model.Receiving.ConfirmedAt ?? Model.Receiving.CreatedAt).ToLocalTime();
+    var balance = Math.Max(0m, Model.Total - Model.Receiving.AmountPaid);
+
+    var payLabel = Model.Receiving.PaymentStatus switch
+    {
+        "PAID" => "Paid",
+        "PARTIAL" => "Partially paid",
+        _ => "Unpaid"
+    };
+}
+
+<div class="document rounded-xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+
+    <!-- Letterhead -->
+    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-700">
+        <div>
+            <p class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">@Model.Restaurant.RestaurantName</p>
+            @if (!string.IsNullOrWhiteSpace(Model.Restaurant.Address))
+            {
+                <p class="text-xs text-slate-500 dark:text-slate-400">@Model.Restaurant.Address</p>
+            }
+            <p class="mt-2 text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Goods receipt</p>
+        </div>
+        <div class="text-right text-sm">
+            <p class="font-semibold text-slate-900 dark:text-white">Receiving no. @Model.Receiving.ReceivingNumber</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Date received: @receivedAt.ToString("MMM d, yyyy h:mm tt")</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Purchase order: @Model.Receiving.PurchaseNumber</p>
+        </div>
+    </div>
+
+    <!-- Parties -->
+    <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
+        <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Supplier</p>
+            <p class="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-100">@Model.Receiving.SupplierName</p>
+            @if (!string.IsNullOrWhiteSpace(Model.SupplierContact))
+            {
+                <p class="text-xs text-slate-500 dark:text-slate-400">@Model.SupplierContact</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.SupplierPhone))
+            {
+                <p class="text-xs text-slate-500 dark:text-slate-400">@Model.SupplierPhone</p>
+            }
+        </div>
+        <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Supplier invoice / reference</p>
+            <p class="mt-1 text-sm text-slate-800 dark:text-slate-100">
+                @(string.IsNullOrWhiteSpace(Model.Receiving.SupplierInvoiceNumber) ? "—" : Model.Receiving.SupplierInvoiceNumber)
+            </p>
+            <p class="mt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Payment status</p>
+            <p class="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-100">@payLabel</p>
+        </div>
+        <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Received by</p>
+            <p class="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-100">@Model.ReceivedByName</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">@receivedAt.ToString("MMM d, yyyy h:mm tt")</p>
+        </div>
+    </div>
+
+    <!-- Items -->
+    <div class="mt-6 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead>
+                <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                    <th class="py-2 pr-4 font-semibold">Item</th>
+                    <th class="py-2 pr-4 font-semibold">Qty</th>
+                    <th class="py-2 pr-4 text-right font-semibold">Unit price</th>
+                    <th class="py-2 text-right font-semibold">Amount</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                @foreach (var line in Model.Lines)
+                {
+                    <tr>
+                        <td class="py-2.5 pr-4">
+                            <p class="font-medium text-slate-800 dark:text-slate-100">@line.InventoryName</p>
+                            @if (!string.IsNullOrWhiteSpace(line.SupplierLotNumber) || line.ExpDate.HasValue)
+                            {
+                                <p class="text-xs text-slate-400 dark:text-slate-500">
+                                    @if (!string.IsNullOrWhiteSpace(line.SupplierLotNumber))
+                                    {
+                                        <span>lot @line.SupplierLotNumber</span>
+                                    }
+                                    @if (line.ExpDate.HasValue)
+                                    {
+                                        <span>@(string.IsNullOrWhiteSpace(line.SupplierLotNumber) ? "" : " · ")exp @line.ExpDate.Value.ToString("MMM d, yyyy")</span>
+                                    }
+                                </p>
+                            }
+                        </td>
+                        <td class="py-2.5 pr-4 text-slate-600 dark:text-slate-300">@line.QtyReceived @line.UnitType</td>
+                        <td class="py-2.5 pr-4 text-right text-slate-600 dark:text-slate-300">₱@line.UnitCost.ToString("N2")</td>
+                        <td class="py-2.5 text-right font-semibold text-slate-800 dark:text-slate-100">₱@line.Amount.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Totals -->
+    <div class="mt-5 flex justify-end">
+        <div class="w-full max-w-xs border-t border-slate-200 pt-3 dark:border-slate-700">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">Total</span>
+                <span class="text-lg font-bold text-slate-900 dark:text-white">₱@Model.Total.ToString("N2")</span>
+            </div>
+            @if (Model.Receiving.AmountPaid > 0)
+            {
+                <div class="mt-1 flex items-center justify-between text-sm">
+                    <span class="text-slate-500 dark:text-slate-400">Paid</span>
+                    <span class="text-slate-600 dark:text-slate-300">₱@Model.Receiving.AmountPaid.ToString("N2")</span>
+                </div>
+                <div class="mt-1 flex items-center justify-between text-sm font-semibold">
+                    <span class="text-slate-700 dark:text-slate-200">Balance</span>
+                    <span class="text-slate-900 dark:text-white">₱@balance.ToString("N2")</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Receiving.Notes))
+    {
+        <p class="mt-5 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900/40 dark:text-slate-300">
+            Notes: @Model.Receiving.Notes
+        </p>
+    }
+
+    <!-- Note + signature -->
+    <div class="mt-6 flex flex-wrap items-end justify-between gap-6 border-t border-slate-200 pt-4 dark:border-slate-700">
+        <p class="text-xs font-medium text-amber-700 dark:text-amber-400">
+            Note: this is not an official receipt. It records the goods received against the purchase order.
+        </p>
+        <div class="text-center">
+            <div class="w-52 border-b border-slate-300 pt-6 dark:border-slate-600"></div>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Received by — @Model.ReceivedByName</p>
+        </div>
+    </div>
+</div>

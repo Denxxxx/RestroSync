@@ -22,7 +22,9 @@
         · Page <span class="font-semibold text-slate-600 dark:text-slate-300" data-live-page-label>1</span> of <span data-live-page-total>1</span>
     </p>
 
-    <div class="flex items-center gap-1">
+    @* flex-wrap: on a narrow screen a long page list (Prev 1 … 6 Next) used to push the whole
+       page wider than the viewport instead of wrapping onto a second line. *@
+    <div class="flex flex-wrap items-center gap-1">
         <button type="button" data-live-prev
                 class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>

@@ -1,0 +1,247 @@
+@model RestroSync.Models.ViewModels.StaffSuppliersViewModel
+@{
+    ViewData["Title"] = "Suppliers";
+    ViewData["ActiveMenu"] = "Suppliers";
+
+    var activeCount = Model.Suppliers.Count(s => s.Status == "Active");
+}
+
+@await Html.PartialAsync("_Toast")
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Suppliers</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @activeCount active supplier(s) of @Model.Suppliers.Count
+            @if (Model.UnpaidCount > 0)
+            {
+                <span>· @Model.UnpaidCount unpaid delivery(ies), ₱@Model.UnpaidTotal.ToString("N2")</span>
+            }
+        </p>
+    </div>
+    <div class="flex items-center gap-2">
+        <a asp-area="InventoryStaff" asp-controller="Receivings" asp-action="Index"
+           class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            Deliveries
+        </a>
+        <a asp-area="InventoryStaff" asp-controller="Inventory" asp-action="Index"
+           class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            Stock
+        </a>
+    </div>
+</div>
+
+<div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300" role="note">
+    Every delivery you book in becomes a transaction for that supplier. Open a row to see the goods
+    receipts — each one opens its document. Supplier details (adding, editing, suspending) are
+    managed by the manager under <strong>Manage suppliers</strong>.
+</div>
+
+<!-- Suppliers + their delivery ledger -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800"
+             data-live-filter data-target="#suppliers-table">
+            <div class="relative w-full max-w-xs">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </span>
+                <input type="text" data-live-search placeholder="Search supplier or contact…"
+                       class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select data-live-field="status" aria-label="Filter by supplier status"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All status</option>
+                <option value="active">Active</option>
+                <option value="on hold">On hold</option>
+                <option value="inactive">Inactive</option>
+            </select>
+            <select data-live-field="payment" aria-label="Filter by unpaid balance"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">Any balance</option>
+                <option value="unpaid">Has unpaid deliveries</option>
+                <option value="settled">Fully settled</option>
+            </select>
+            <button type="button" data-live-clear
+                    class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+                Clear
+            </button>
+            <span class="text-xs text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
+        </div>
+
+        @if (Model.Suppliers.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No suppliers on this branch yet.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Ask the manager to add one under Manage suppliers.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table id="suppliers-table" class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                            <th class="px-5 py-3 font-semibold">Supplier</th>
+                            <th class="px-5 py-3 font-semibold">Deliveries</th>
+                            <th class="px-5 py-3 font-semibold">Received value</th>
+                            <th class="px-5 py-3 font-semibold">Unpaid</th>
+                            <th class="px-5 py-3 font-semibold">Last delivery</th>
+                            <th class="px-5 py-3 font-semibold">Status</th>
+                            <th class="px-5 py-3 text-right font-semibold">Ledger</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var s in Model.Suppliers)
+                        {
+                            var statusClass = s.Status == "Active" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                : s.Status == "On hold" ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400";
+                            <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                                data-live-row
+                                data-search="@s.SupplierName @s.ContactPerson @s.PhoneNumber"
+                                data-status="@s.Status.ToLowerInvariant()"
+                                data-payment="@(s.UnpaidCount > 0 ? "unpaid" : "settled")">
+                                <td class="px-5 py-3">
+                                    <p class="font-semibold text-slate-800 dark:text-slate-100">@s.SupplierName</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">
+                                        @(string.IsNullOrWhiteSpace(s.ContactPerson) ? "—" : s.ContactPerson)
+                                        @if (!string.IsNullOrWhiteSpace(s.PhoneNumber))
+                                        {
+                                            <span> · @s.PhoneNumber</span>
+                                        }
+                                    </p>
+                                </td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@s.DeliveryCount</td>
+                                <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white">₱@s.TotalReceived.ToString("N2")</td>
+                                <td class="px-5 py-3">
+                                    @if (s.UnpaidCount == 0)
+                                    {
+                                        <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">Settled</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-400">
+                                            ₱@s.UnpaidAmount.ToString("N2") · @s.UnpaidCount
+                                        </span>
+                                    }
+                                </td>
+                                <td class="px-5 py-3 text-slate-500 dark:text-slate-400">
+                                    @(s.LastDeliveryAt.HasValue ? s.LastDeliveryAt.Value.ToLocalTime().ToString("MMM d, yyyy") : "—")
+                                </td>
+                                <td class="px-5 py-3">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@s.Status</span>
+                                </td>
+                                <td class="px-5 py-3 text-right">
+                                    <button type="button" data-toggle-ledger="@s.SupplierId"
+                                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m-6-8h6M5.25 3.75h13.5A2.25 2.25 0 0121 6v12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18V6a2.25 2.25 0 012.25-2.25z" /></svg>
+                                        @s.Transactions.Count record(s)
+                                    </button>
+                                </td>
+                            </tr>
+
+                            <!-- Expandable transaction ledger -->
+                            <tr id="ledger-@s.SupplierId" data-live-row-extra class="hidden bg-slate-50/60 dark:bg-slate-900/30">
+                                <td colspan="7" class="px-5 py-4">
+                                    <div class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+                                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Transactions — @s.SupplierName</p>
+                                        @if (s.Transactions.Count == 0)
+                                        {
+                                            <p class="mt-3 text-xs text-slate-400 dark:text-slate-500">No deliveries received from this supplier yet.</p>
+                                        }
+                                        else
+                                        {
+                                            <div class="mt-3 overflow-x-auto">
+                                                <table class="w-full text-left text-xs">
+                                                    <thead>
+                                                        <tr class="text-slate-400 dark:text-slate-500">
+                                                            <th class="py-1.5 pr-4 font-semibold">Date</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Type</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Document</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Purchase order</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Supplier invoice</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Qty</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Amount</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Received by</th>
+                                                            <th class="py-1.5 pr-4 font-semibold">Payment</th>
+                                                            <th class="py-1.5 text-right font-semibold">Document</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                                                        @foreach (var t in s.Transactions)
+                                                        {
+                                                            var payClass = t.PaymentStatus switch
+                                                            {
+                                                                "PAID" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                                                                "PARTIAL" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+                                                                "RETURN" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+                                                                _ => "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                                            };
+                                                            var payText = t.PaymentStatus switch
+                                                            {
+                                                                "PAID" => "Paid",
+                                                                "PARTIAL" => "Partial",
+                                                                "RETURN" => "Return",
+                                                                _ => "Unpaid"
+                                                            };
+                                                            <tr>
+                                                                <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@t.Date.ToLocalTime().ToString("MMM d, yyyy")</td>
+                                                                <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@(t.IsReturn ? "Return" : "Delivery")</td>
+                                                                <td class="py-2 pr-4 font-medium text-slate-700 dark:text-slate-200">@t.DocumentNumber</td>
+                                                                <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@t.PurchaseNumber</td>
+                                                                <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@(string.IsNullOrWhiteSpace(t.SupplierInvoiceNumber) ? "—" : t.SupplierInvoiceNumber)</td>
+                                                                <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@t.TotalQty</td>
+                                                                <td class="py-2 pr-4 font-semibold @(t.IsReturn ? "text-rose-600 dark:text-rose-400" : "text-slate-700 dark:text-slate-200")">
+                                                                    @(t.IsReturn ? "-" : "")₱@t.TotalAmount.ToString("N2")
+                                                                </td>
+                                                                <td class="py-2 pr-4 text-slate-500 dark:text-slate-400">@t.ReceivedBy</td>
+                                                                <td class="py-2 pr-4"><span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold @payClass">@payText</span></td>
+                                                                <td class="py-2 text-right">
+                                                                    @if (!t.IsReturn && t.ReceivingId > 0)
+                                                                    {
+                                                                        <a asp-area="InventoryStaff" asp-controller="Receivings" asp-action="Details" asp-route-id="@t.ReceivingId"
+                                                                           class="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
+                                                                            Goods receipt
+                                                                        </a>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <span class="text-[11px] text-slate-400 dark:text-slate-500">—</span>
+                                                                    }
+                                                                </td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        <tr data-live-empty class="hidden">
+                            <td colspan="7" class="px-5 py-8 text-center text-sm text-slate-400">No suppliers match your filters.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            @await Html.PartialAsync("_TablePager", 10)
+        }
+    </div>
+</section>
+
+<script>
+    (function () {
+        // Delegated: the rows above are re-rendered by the filters, and this script sits above them.
+        document.addEventListener('click', function (e) {
+            var toggle = e.target.closest ? e.target.closest('[data-toggle-ledger]') : null;
+            if (!toggle) return;
+
+            var panel = document.getElementById('ledger-' + toggle.getAttribute('data-toggle-ledger'));
+            if (panel) panel.classList.toggle('hidden');
+        });
+    })();
+</script>

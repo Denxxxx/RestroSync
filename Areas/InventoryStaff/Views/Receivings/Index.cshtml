@@ -1,0 +1,565 @@
+@model RestroSync.Models.ViewModels.StaffDeliveriesViewModel
+@{
+    ViewData["Title"] = "Deliveries";
+    ViewData["ActiveMenu"] = "Receivings";
+
+    var unpaid = Model.Receivings.Count(r => r.PaymentStatus is not "PAID");
+    var unpaidTotal = Model.Receivings.Where(r => r.PaymentStatus is not "PAID")
+        .Sum(r => r.TotalAmount - r.AmountPaid);
+
+    var inputClass = "w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
+    var labelClass = "mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200";
+    var cancelClass = "rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700";
+    var saveClass = "rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500";
+}
+
+@await Html.PartialAsync("_Toast")
+
+<!-- Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Deliveries</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            @Model.Restaurant.RestaurantName · @Model.Receivables.Count order(s) to book in
+            @if (unpaid > 0)
+            {
+                <span>· @unpaid unpaid (₱@unpaidTotal.ToString("N2"))</span>
+            }
+        </p>
+    </div>
+    <div class="flex items-center gap-2">
+        <a asp-area="InventoryStaff" asp-controller="Inventory" asp-action="Index"
+           class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            Stock
+        </a>
+        <a asp-area="InventoryStaff" asp-controller="Suppliers" asp-action="Index"
+           class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            Suppliers
+        </a>
+    </div>
+</div>
+
+<div class="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300" role="note">
+    Booking a delivery in creates the stock and issues a <strong>goods receipt</strong> — the supplier
+    transaction record with what arrived, at what price, who received it and whether it is paid.
+</div>
+
+<!-- Deliveries waiting to be booked in -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Deliveries to book in</h2>
+                <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Approved purchase orders with something still outstanding — booking one in creates the stock.</p>
+            </div>
+            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">@Model.Receivables.Count order(s)</span>
+        </div>
+
+        @if (Model.Receivables.Count == 0)
+        {
+            <div class="p-8 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Nothing to book in.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Approved purchase orders appear here so you can record what the supplier actually delivered.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                            <th class="px-5 py-3 font-semibold">Purchase order</th>
+                            <th class="px-5 py-3 font-semibold">Supplier</th>
+                            <th class="px-5 py-3 font-semibold">Status</th>
+                            <th class="px-5 py-3 font-semibold">Outstanding</th>
+                            <th class="px-5 py-3 font-semibold">Total</th>
+                            <th class="px-5 py-3 text-right font-semibold">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var p in Model.Receivables)
+                        {
+                            var statusClass = p.Status == "APPROVED"
+                                ? "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400"
+                                : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400";
+                            <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                <td class="px-5 py-3">
+                                    <p class="font-semibold text-slate-800 dark:text-slate-100">@p.PurchaseNumber</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">
+                                        Approved @(p.ApprovedAt.HasValue ? p.ApprovedAt.Value.ToLocalTime().ToString("MMM d, yyyy") : "—")
+                                    </p>
+                                </td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@p.SupplierName</td>
+                                <td class="px-5 py-3">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @statusClass">@(p.Status == "APPROVED" ? "Approved" : "Partially received")</span>
+                                </td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@p.OutstandingCount line(s)</td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">₱@p.TotalAmount.ToString("N2")</td>
+                                <td class="px-5 py-3 text-right">
+                                    <button type="button"
+                                            data-book-in="@p.PurchaseId"
+                                            data-purchase-number="@p.PurchaseNumber"
+                                            data-supplier="@p.SupplierName"
+                                            data-lines="@System.Text.Json.JsonSerializer.Serialize(p.Lines.Select(l => new { id = l.PurchaseItemId, name = l.InventoryName, unit = l.UnitType, outstanding = l.QtyOutstanding, cost = l.UnitCost }))"
+                                            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                                        Book in delivery
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Goods receipts already booked in -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+         data-live-filter data-target="#receivings-table">
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+            <div class="min-w-0 flex-1">
+                <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Goods receipts</h2>
+                <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Every delivery received, with its payment status and the supplier's invoice reference.</p>
+            </div>
+            <div class="relative w-full max-w-xs">
+                <input type="text" data-live-search placeholder="Search receiving, PO, supplier…"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+            </div>
+            <select data-live-field="payment" aria-label="Filter by payment status"
+                    class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <option value="">All payments</option>
+                <option value="unpaid">Unpaid</option>
+                <option value="partial">Partially paid</option>
+                <option value="paid">Paid</option>
+            </select>
+            <button type="button" data-live-clear
+                    class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:hover:text-slate-200">
+                Clear
+            </button>
+            <span class="text-xs text-slate-400 dark:text-slate-500">Showing <span data-live-count></span></span>
+        </div>
+
+        @if (Model.Receivings.Count == 0)
+        {
+            <div class="p-10 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No deliveries received yet.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Book one in above and its goods receipt appears here.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table id="receivings-table" class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                            <th class="px-5 py-3 font-semibold">Receiving</th>
+                            <th class="px-5 py-3 font-semibold">Supplier</th>
+                            <th class="px-5 py-3 font-semibold">Purchase order</th>
+                            <th class="px-5 py-3 font-semibold">Received</th>
+                            <th class="px-5 py-3 font-semibold">Qty</th>
+                            <th class="px-5 py-3 font-semibold">Total</th>
+                            <th class="px-5 py-3 font-semibold">Payment</th>
+                            <th class="px-5 py-3 text-right font-semibold">Document</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var r in Model.Receivings)
+                        {
+                            var payClass = r.PaymentStatus switch
+                            {
+                                "PAID" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+                                "PARTIAL" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+                                _ => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
+                            };
+                            var payLabel = r.PaymentStatus switch
+                            {
+                                "PAID" => "Paid",
+                                "PARTIAL" => $"Partial ₱{r.AmountPaid:N2}",
+                                _ => "Unpaid"
+                            };
+                            <tr data-live-row
+                                class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                                data-search="@r.ReceivingNumber @r.PurchaseNumber @r.SupplierName @r.SupplierInvoiceNumber"
+                                data-payment="@r.PaymentStatus.ToLowerInvariant()">
+                                <td class="px-5 py-3">
+                                    <p class="font-semibold text-slate-800 dark:text-slate-100">@r.ReceivingNumber</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">
+                                        @(r.SupplierInvoiceNumber is null ? "No supplier invoice" : $"Invoice {r.SupplierInvoiceNumber}")
+                                    </p>
+                                </td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@r.SupplierName</td>
+                                <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@r.PurchaseNumber</td>
+                                <td class="px-5 py-3 text-slate-500 dark:text-slate-400">
+                                    @((r.ConfirmedAt ?? r.CreatedAt).ToLocalTime().ToString("MMM d, yyyy h:mm tt"))
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">by @r.ReceivedBy</p>
+                                </td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@r.TotalQty</td>
+                                <td class="px-5 py-3 font-semibold text-slate-900 dark:text-white">₱@r.TotalAmount.ToString("N2")</td>
+                                <td class="px-5 py-3">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @payClass">@payLabel</span>
+                                </td>
+                                <td class="px-5 py-3 text-right">
+                                    <a asp-area="InventoryStaff" asp-controller="Receivings" asp-action="Details" asp-route-id="@r.ReceivingId"
+                                       class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-3.5 w-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
+                                        Goods receipt
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @await Html.PartialAsync("_TablePager", 15)
+        }
+    </div>
+</section>
+
+<!-- Returns to the supplier -->
+<section class="mt-6">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Return to supplier</h2>
+                <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Damaged, expiring or wrong deliveries — the stock leaves the batch it arrived on.</p>
+            </div>
+            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">@Model.Returnables.Count order(s)</span>
+        </div>
+
+        @if (Model.Returnables.Count == 0)
+        {
+            <div class="p-8 text-center">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Nothing received to return.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Once a delivery is booked in, its purchase order shows up here for returns.</p>
+            </div>
+        }
+        else
+        {
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var p in Model.Returnables)
+                {
+                    <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-800 dark:text-slate-100">@p.PurchaseNumber <span class="font-normal text-slate-400 dark:text-slate-500">· @p.SupplierName</span></p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500">
+                                Received @(p.ReceivedAt.HasValue ? p.ReceivedAt.Value.ToLocalTime().ToString("MMM d, yyyy") : "—")
+                                · @p.Lines.Count line(s) returnable
+                            </p>
+                        </div>
+                        <button type="button"
+                                data-return="@p.PurchaseId"
+                                data-purchase-number="@p.PurchaseNumber"
+                                data-supplier="@p.SupplierName"
+                                data-lines="@System.Text.Json.JsonSerializer.Serialize(p.Lines.Select(l => new { id = l.PurchaseItemId, name = l.InventoryName, unit = l.UnitType, received = l.QtyReceived, returned = l.QtyReturned, returnable = l.Returnable }))"
+                                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                            Return goods
+                        </button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<!-- Book in a delivery dialog -->
+<div id="receive-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="receive-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-receive-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="receive-title" class="text-base font-semibold text-slate-900 dark:text-white">Book in a delivery</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    <span id="receive-purchase" class="font-semibold text-slate-700 dark:text-slate-200"></span> · <span id="receive-supplier"></span>
+                </p>
+            </div>
+            <button type="button" data-receive-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="receive-form" method="post" asp-area="InventoryStaff" asp-controller="Receivings" asp-action="Receive" class="mt-5 space-y-4" data-validate>
+            <input type="hidden" name="id" value="" />
+
+            <div class="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                Enter the quantity that actually arrived. Leave a line empty if it didn't come — the order stays open for the rest.
+            </div>
+
+            <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-900/40 dark:text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold">Item</th>
+                            <th class="px-3 py-2 font-semibold">Outstanding</th>
+                            <th class="px-3 py-2 font-semibold">Received now</th>
+                            <th class="px-3 py-2 font-semibold">Supplier lot</th>
+                            <th class="px-3 py-2 font-semibold">Expiry</th>
+                        </tr>
+                    </thead>
+                    <tbody id="receive-lines" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+            @* Inline message for the line rule — the shared validator keys its spans by field
+               NAME and these rows repeat one name, so this dialog owns its own span. *@
+            <p data-lines-error class="mt-1 hidden text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="receive-invoice" class="@labelClass">Supplier invoice / reference no. (optional)</label>
+                    <input id="receive-invoice" name="supplierInvoiceNumber" maxlength="100" placeholder="e.g. INV-2026-00125" class="@inputClass" />
+                    <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Printed from the supplier's paperwork — it goes on the goods receipt.</p>
+                </div>
+                <div>
+                    <label for="receive-notes" class="@labelClass">Notes (optional)</label>
+                    <input id="receive-notes" name="notes" maxlength="500" placeholder="e.g. one crate damaged" class="@inputClass" />
+                </div>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-receive-close class="@cancelClass">Cancel</button>
+                <button type="submit" class="@saveClass">Book in &amp; create stock</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Return goods dialog -->
+<div id="return-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="return-title" aria-hidden="true">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-return-close></div>
+    <div class="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <h3 id="return-title" class="text-base font-semibold text-slate-900 dark:text-white">Return goods to supplier</h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    <span id="return-purchase" class="font-semibold text-slate-700 dark:text-slate-200"></span> · <span id="return-supplier"></span>
+                </p>
+            </div>
+            <button type="button" data-return-close aria-label="Close"
+                    class="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <form id="return-form" method="post" asp-area="InventoryStaff" asp-controller="Receivings" asp-action="Return" class="mt-5 space-y-4" data-validate>
+            <input type="hidden" name="id" value="" />
+
+            <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-400 dark:bg-slate-900/40 dark:text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2 font-semibold">Item</th>
+                            <th class="px-3 py-2 font-semibold">Returnable</th>
+                            <th class="px-3 py-2 font-semibold">Returning now</th>
+                        </tr>
+                    </thead>
+                    <tbody id="return-lines" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+            @* Same reason as the delivery dialog: one span for the repeating line inputs. *@
+            <p data-lines-error class="mt-1 hidden text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+
+            <div>
+                <label for="return-reason" class="@labelClass">Reason (optional)</label>
+                <select id="return-reason" name="reason"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                    @foreach (var r in Model.ReturnReasons)
+                    {
+                        <option value="@r">@r</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mt-2 flex items-center justify-end gap-3 pt-1">
+                <button type="button" data-return-close class="@cancelClass">Cancel</button>
+                <button type="submit"
+                        class="rounded-lg bg-rose-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-500">
+                    Return goods
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var receiveModal = document.getElementById('receive-modal');
+        var receiveForm = document.getElementById('receive-form');
+        var receiveLines = document.getElementById('receive-lines');
+
+        var returnModal = document.getElementById('return-modal');
+        var returnForm = document.getElementById('return-form');
+        var returnLines = document.getElementById('return-lines');
+
+        function show(modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); modal.setAttribute('aria-hidden', 'false'); }
+        function close(modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); modal.setAttribute('aria-hidden', 'true'); }
+
+        function resetForm(form) {
+            form.reset();
+            Array.prototype.forEach.call(form.querySelectorAll('input, select'), function (f) {
+                f.setCustomValidity('');
+                if (form.rsFieldRepaint) form.rsFieldRepaint(f);
+            });
+        }
+
+        /* ----------------------------------------------------- line building ---- */
+
+        function lineRow(line, kind) {
+            var row = document.createElement('tr');
+
+            var nameCell = document.createElement('td');
+            nameCell.className = 'px-3 py-2';
+            var strong = document.createElement('span');
+            strong.className = 'font-medium text-slate-700 dark:text-slate-200';
+            strong.textContent = line.name;
+            var unit = document.createElement('span');
+            unit.className = 'text-xs text-slate-400 dark:text-slate-500';
+            unit.textContent = ' · ' + line.unit;
+            nameCell.appendChild(strong);
+            nameCell.appendChild(unit);
+
+            var limitCell = document.createElement('td');
+            limitCell.className = 'px-3 py-2 text-slate-500 dark:text-slate-400';
+            limitCell.textContent = (kind === 'receive' ? line.outstanding : line.returnable) + ' ' + line.unit;
+
+            var qtyCell = document.createElement('td');
+            qtyCell.className = 'px-3 py-2';
+            var hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'purchaseItemId';
+            hidden.value = line.id;
+            var qty = document.createElement('input');
+            qty.type = 'number';
+            qty.name = kind === 'receive' ? 'qtyReceived' : 'qty';
+            qty.min = '0';
+            qty.step = '1';
+            qty.value = '0';
+            qty.setAttribute('data-max', kind === 'receive' ? line.outstanding : line.returnable);
+            qty.setAttribute('max', kind === 'receive' ? line.outstanding : line.returnable);
+            qty.className = 'w-24 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100';
+            qtyCell.appendChild(hidden);
+            qtyCell.appendChild(qty);
+
+            row.appendChild(nameCell);
+            row.appendChild(limitCell);
+            row.appendChild(qtyCell);
+
+            if (kind === 'receive') {
+                var lotCell = document.createElement('td');
+                lotCell.className = 'px-3 py-2';
+                var lot = document.createElement('input');
+                lot.type = 'text';
+                lot.name = 'supplierLot';
+                lot.maxLength = 50;
+                lot.placeholder = 'optional';
+                lot.className = 'w-36 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100';
+                lotCell.appendChild(lot);
+
+                var expCell = document.createElement('td');
+                expCell.className = 'px-3 py-2';
+                var exp = document.createElement('input');
+                exp.type = 'date';
+                exp.name = 'expDate';
+                exp.className = 'w-36 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100';
+                expCell.appendChild(exp);
+
+                row.appendChild(lotCell);
+                row.appendChild(expCell);
+            }
+
+            return row;
+        }
+
+        /* --------------------------------------------------------- validation ---- */
+        // A line is optional on its own (partial deliveries are normal), but at least one line has
+        // to carry a quantity. Bound to the <tbody> because the rows only exist once the dialog is
+        // open, and re-run when they are built: a `submit` event only fires for an ALREADY valid
+        // form, so the rule has to be in place before the first click on the submit button.
+        function guardLines(form, tbody, fieldName, message) {
+            function check() {
+                var inputs = tbody.querySelectorAll('input[name="' + fieldName + '"]');
+                var note = form.querySelector('[data-lines-error]');
+                if (inputs.length === 0) return;
+
+                var any = false;
+                Array.prototype.forEach.call(inputs, function (input) {
+                    var max = parseInt(input.getAttribute('data-max'), 10);
+                    if (!isNaN(max)) input.setAttribute('max', max);
+                    var value = parseInt(input.value, 10);
+                    if (!isNaN(value) && value > 0) any = true;
+                });
+
+                inputs[0].setCustomValidity(any ? '' : message);
+                if (note) {
+                    note.textContent = any ? '' : message;
+                    note.classList.toggle('hidden', any);
+                }
+            }
+
+            tbody.addEventListener('input', check);
+            tbody.addEventListener('change', check);
+            tbody.addEventListener('invalid', check, true);
+            form.rsLineGuard = check;
+        }
+
+        /* ------------------------------------------------------------- openers ---- */
+
+        function openReceive(btn) {
+            resetForm(receiveForm);
+            receiveForm.querySelector('[name="id"]').value = btn.getAttribute('data-book-in');
+            document.getElementById('receive-purchase').textContent = btn.getAttribute('data-purchase-number') || '';
+            document.getElementById('receive-supplier').textContent = btn.getAttribute('data-supplier') || '';
+            receiveLines.innerHTML = '';
+            JSON.parse(btn.getAttribute('data-lines') || '[]').forEach(function (line) {
+                receiveLines.appendChild(lineRow(line, 'receive'));
+            });
+            show(receiveModal);
+            if (receiveForm.rsLineGuard) receiveForm.rsLineGuard();
+            var first = receiveLines.querySelector('input[name="qtyReceived"]');
+            if (first) first.focus();
+        }
+
+        function openReturn(btn) {
+            resetForm(returnForm);
+            returnForm.querySelector('[name="id"]').value = btn.getAttribute('data-return');
+            document.getElementById('return-purchase').textContent = btn.getAttribute('data-purchase-number') || '';
+            document.getElementById('return-supplier').textContent = btn.getAttribute('data-supplier') || '';
+            returnLines.innerHTML = '';
+            JSON.parse(btn.getAttribute('data-lines') || '[]').forEach(function (line) {
+                returnLines.appendChild(lineRow(line, 'return'));
+            });
+            show(returnModal);
+            if (returnForm.rsLineGuard) returnForm.rsLineGuard();
+            var first = returnLines.querySelector('input[name="qty"]');
+            if (first) first.focus();
+        }
+
+        guardLines(receiveForm, receiveLines, 'qtyReceived', 'Enter a received quantity for at least one line.');
+        guardLines(returnForm, returnLines, 'qty', 'Enter a return quantity for at least one line.');
+
+        /* -------------------------------------------------------------- wiring ---- */
+
+        document.addEventListener('click', function (e) {
+            var el = e.target.closest ? e.target.closest('button, [data-receive-close], [data-return-close]') : null;
+            if (!el) return;
+
+            var receiveBtn = el.closest('[data-book-in]');
+            if (receiveBtn) { openReceive(receiveBtn); return; }
+            if (el.closest('[data-receive-close]')) { close(receiveModal); return; }
+
+            var returnBtn = el.closest('[data-return]');
+            if (returnBtn) { openReturn(returnBtn); return; }
+            if (el.closest('[data-return-close]')) { close(returnModal); return; }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            [receiveModal, returnModal].forEach(function (m) {
+                if (m && !m.classList.contains('hidden')) close(m);
+            });
+        });
+    })();
+</script>

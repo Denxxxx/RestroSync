@@ -14,6 +14,9 @@ public class ManagerEmployeeRow
     public string Role { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
     public DateTime AddedAt { get; set; }
+
+    /// <summary>The employee's own Cloudinary avatar (set from their /Profile page), if any.</summary>
+    public string? ProfilePictureUrl { get; set; }
 }
 
 public class ManagerEmployeesViewModel

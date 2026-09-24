@@ -3,7 +3,7 @@ namespace RestroSync.Services;
 /// <summary>
 /// Shared rules for taking a booking, enforced by BOTH the Manager floor plan
 /// (<c>Areas/Manager/Controllers/TablesController.AddReservation</c>) and the cashier reservations
-/// board (<c>Areas/Staff/Controllers/ReservationsController.AddReservation</c>) so the two can
+/// board (<c>Areas/CashierStaff/Controllers/ReservationsController.AddReservation</c>) so the two can
 /// never drift apart.
 ///
 /// The browser posts a local wall-clock <c>datetime-local</c> value that the controllers convert to

@@ -282,10 +282,14 @@ public class ProfileController : Controller
     /// </summary>
     private async Task ApplyAreaChromeAsync(int userId)
     {
+        // Staff roles each have their own area (CashierStaff / KitchenStaff / InventoryStaff), so
+        // this resolves to that area's layout, sidebar and toast.
         var area = await _tenant.ResolveHomeAreaAsync(userId);
         if (string.IsNullOrEmpty(area))
         {
-            area = "Staff";
+            // No membership anywhere: there is no area chrome to borrow, so the view falls back to
+            // the public layout instead of pointing at an area folder that doesn't exist.
+            return;
         }
 
         ViewData["ProfileArea"] = area;

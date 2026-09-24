@@ -1,0 +1,120 @@
+@using Microsoft.AspNetCore.Identity
+@using RestroSync.Models
+@using System.Security.Claims
+@inject UserManager<ApplicationUser> _userManager
+@{
+    ViewData["AreaName"] = "InventoryStaff";
+    var activeMenu = ViewData["ActiveMenu"]?.ToString() ?? "Dashboard";
+
+    string NavClass(string key, string extra = "") =>
+        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors " +
+        (key == activeMenu ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+                           : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white") +
+        (string.IsNullOrEmpty(extra) ? "" : " " + extra);
+
+    string IconClass(string key) =>
+        key == activeMenu ? "h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                          : "h-5 w-5 shrink-0 text-slate-400 dark:text-slate-500";
+
+    var currentUser = User.Identity?.IsAuthenticated == true ? await _userManager.GetUserAsync(User) : null;
+    var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName) ? currentUser.FullName : (User.Identity?.Name ?? "Account");
+    var displayEmail = currentUser?.Email ?? User.Identity?.Name ?? string.Empty;
+    var displayInitials = Initials(displayName);
+    var displayPicture = currentUser?.ProfilePictureUrl;
+
+    string Initials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1
+            ? parts[0][..1]
+            : string.Concat(parts[0][..1], parts[^1][..1]).ToUpperInvariant();
+    }
+
+    var roleLabel = User.IsInRole("Owner") ? "Owner"
+        : User.IsInRole("Manager") ? "Manager"
+        : "Inventory Staff";
+}
+
+<aside id="app-sidebar"
+       class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-300 ease-in-out dark:border-slate-800 dark:bg-slate-900 lg:translate-x-0"
+       aria-label="Sidebar navigation">
+
+    <div class="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-5">
+        <a asp-area="InventoryStaff" asp-controller="Dashboard" asp-action="Index" class="flex items-center gap-3">
+            <img src="~/images/logo.png" alt="RestroSync" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
+            <span class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">RestroSync</span>
+        </a>
+        <button id="sidebar-close" type="button"
+                class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300 lg:hidden"
+                aria-label="Close sidebar">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+    </div>
+
+    <nav class="flex-1 space-y-7 overflow-y-auto px-4 py-6">
+        <div>
+            <p class="px-2 pb-2 text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">@roleLabel</p>
+            <ul class="space-y-1">
+                <li>
+                    <a asp-area="InventoryStaff" asp-controller="Dashboard" asp-action="Index" class="@NavClass("Dashboard")">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="@IconClass("Dashboard")">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+                        </svg>
+                        Home
+                    </a>
+                </li>
+                <li>
+                    <a asp-area="InventoryStaff" asp-controller="Inventory" asp-action="Index" class="@NavClass("Inventory")">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="@IconClass("Inventory")">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                        </svg>
+                        Inventory
+                    </a>
+                </li>
+                <li>
+                    <a asp-area="InventoryStaff" asp-controller="Receivings" asp-action="Index" class="@NavClass("Receivings")">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="@IconClass("Receivings")">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+                        </svg>
+                        Deliveries
+                    </a>
+                </li>
+                <li>
+                    <a asp-area="InventoryStaff" asp-controller="Suppliers" asp-action="Index" class="@NavClass("Suppliers")">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="@IconClass("Suppliers")">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z" />
+                        </svg>
+                        Suppliers
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="shrink-0 border-t border-slate-100 p-4 dark:border-slate-800">
+        <div class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-slate-50 dark:hover:bg-slate-800/50">
+            <a asp-area="" asp-controller="Profile" asp-action="Index" title="My profile" aria-label="Open my profile"
+               class="flex min-w-0 flex-1 items-center gap-3">
+                @* Both slots are always rendered so the profile page can preview a newly chosen
+                   photo here before it is saved; exactly one of them is visible at a time. *@
+                <img data-profile-avatar src="@(string.IsNullOrWhiteSpace(displayPicture) ? null : displayPicture)" alt="@displayName"
+                     class="h-9 w-9 shrink-0 rounded-full object-cover @(string.IsNullOrWhiteSpace(displayPicture) ? "hidden" : "")" />
+                <span data-profile-initials class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-sm font-bold text-white @(string.IsNullOrWhiteSpace(displayPicture) ? "" : "hidden")">@displayInitials</span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">@displayName</span>
+                    <span class="block truncate text-xs text-slate-400 dark:text-slate-500">@roleLabel · @displayEmail</span>
+                </span>
+            </a>
+            <form asp-area="" asp-controller="RestroSync" asp-action="Logout" method="post" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300" title="Sign out">
+                <button type="submit" aria-label="Sign out" class="block">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
+</aside>

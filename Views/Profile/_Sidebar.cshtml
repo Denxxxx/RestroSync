@@ -7,7 +7,9 @@
     area, and the profile page is only reachable at /Profile for every role.
 *@
 @{
-    var area = ViewData["ProfileArea"] as string ?? "Staff";
+    // Only reached from an area layout, which the controller sets from the caller's membership —
+    // CashierStaff is just a defensive default so the path can never be half-built.
+    var area = ViewData["ProfileArea"] as string ?? "CashierStaff";
 }
 
 @await Html.PartialAsync($"/Areas/{area}/Views/Shared/_Sidebar.cshtml")

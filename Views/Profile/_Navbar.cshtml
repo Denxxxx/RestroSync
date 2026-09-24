@@ -3,7 +3,8 @@
     page lives outside every area, so the name has to resolve here first.
 *@
 @{
-    var area = ViewData["ProfileArea"] as string ?? "Staff";
+    // Same defensive default as _Sidebar.cshtml: this shim only runs inside an area layout.
+    var area = ViewData["ProfileArea"] as string ?? "CashierStaff";
 }
 
 @await Html.PartialAsync($"/Areas/{area}/Views/Shared/_Navbar.cshtml")

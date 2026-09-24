@@ -23,6 +23,8 @@ builder.Services.AddScoped<RestroSync.Services.TenantService>();
 builder.Services.AddScoped<RestroSync.Services.StripeService>();
 builder.Services.AddScoped<RestroSync.Services.BillingTracker>();
 builder.Services.AddScoped<RestroSync.Services.ReportPdfService>();
+// Goods receipts (the supplier transaction record) are rendered as A4 PDFs too.
+builder.Services.AddScoped<RestroSync.Services.GoodsReceiptPdfService>();
 
 // Inventory stock engine: transactional receiving (auto batch creation), FEFO order
 // consumption with per-batch costing, wastage/adjustments and supplier returns.

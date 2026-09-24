@@ -1,0 +1,109 @@
+@model RestroSync.Models.ViewModels.StaffGoodsReceiptViewModel
+@{
+    Layout = null;
+
+    // The printed sheet is a PICTURE of the document the server rendered from the saved delivery.
+    // This page holds no figures to rewrite, which is the point: cancelling the print dialog used to
+    // leave an editable HTML copy of the receipt, and a total changed with "Inspect element" could be
+    // printed. Now the browser can only send the server's own render to the printer.
+    var imageUrl = Url.Action("PrintImage", "Receivings", new { area = "InventoryStaff", id = Model.Receiving.ReceivingId });
+    var downloadUrl = Url.Action("Pdf", "Receivings", new { area = "InventoryStaff", id = Model.Receiving.ReceivingId });
+    var sheetTitle = $"{Model.Receiving.ReceivingNumber} · Print goods receipt";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@sheetTitle</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        html, body { margin: 0; background: #475569; }
+
+        /* The paper. A4 at 96dpi is 794x1123 css pixels, so the picture lines up with the page. */
+        .sheet {
+            width: 210mm;
+            margin: 16px auto;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, .35);
+        }
+
+        .sheet img { display: block; width: 100%; height: auto; }
+
+        @@page { size: A4 portrait; margin: 0; }
+
+        @@media print {
+            body { background: #fff; margin: 0; }
+            #print-bar { display: none !important; }
+            .sheet { width: 210mm; margin: 0; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+
+    @* Screen only — never part of the printed sheet. *@
+    <div id="print-bar" class="no-print flex flex-wrap items-center justify-between gap-3 bg-slate-800 px-3 py-2 text-sm text-slate-200">
+        <p class="min-w-0">
+            Printing <span class="font-semibold text-white">@Model.Receiving.ReceivingNumber</span>
+            <span class="text-slate-400">· @Model.Receiving.SupplierName · ₱@Model.Total.ToString("N2")</span>
+            <span class="text-slate-400">— this is the system's own copy of the receipt, so there is nothing on it to edit here.</span>
+        </p>
+        <div class="flex shrink-0 items-center gap-2">
+            <button type="button" id="print-again"
+                    class="rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+                Print
+            </button>
+            <a href="@downloadUrl"
+               class="rounded-lg border border-slate-600 bg-slate-700 px-3.5 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-600">
+                Download PDF
+            </a>
+            <button type="button" onclick="window.close()"
+                    class="rounded-lg border border-slate-600 bg-slate-700 px-3.5 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-600">
+                Close
+            </button>
+        </div>
+    </div>
+
+    @* The document. Loaded from the server one more time when this page opens. *@
+    <div class="sheet">
+        <img id="sheet-image" src="@imageUrl" alt="Goods receipt @Model.Receiving.ReceivingNumber" />
+    </div>
+
+    <script>
+        (function () {
+            var image = document.getElementById('sheet-image');
+            var retry = document.getElementById('print-again');
+            var printed = false;
+
+            function printSheet() {
+                try {
+                    window.focus();
+                    window.print();
+                } catch (e) {
+                    /* nothing else to try — the Print button stays available */
+                }
+            }
+
+            function autoPrint() {
+                if (printed) { return; }
+                printed = true;
+                // A short beat so the picture is painted before the dialog takes its snapshot.
+                window.setTimeout(printSheet, 250);
+            }
+
+            if (image.complete) {
+                autoPrint();
+            } else {
+                image.addEventListener('load', autoPrint);
+                image.addEventListener('error', function () { printed = true; });
+            }
+
+            // Belt and braces if the picture was already cached and no event comes.
+            window.addEventListener('load', function () { window.setTimeout(autoPrint, 400); });
+
+            if (retry) { retry.addEventListener('click', printSheet); }
+        })();
+    </script>
+</body>
+</html>

@@ -78,9 +78,17 @@
                             data-status="@(e.IsActive ? "active" : "inactive")">
                             <td class="px-5 py-3">
                                 <div class="flex items-center gap-3">
-                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-xs font-bold text-white">
-                                        @(string.IsNullOrWhiteSpace(e.FullName) ? "?" : e.FullName.Trim()[..1].ToUpperInvariant())
-                                    </span>
+                                    @if (!string.IsNullOrWhiteSpace(e.ProfilePictureUrl))
+                                    {
+                                        <img src="@e.ProfilePictureUrl" alt="@e.FullName"
+                                             class="h-9 w-9 shrink-0 rounded-full object-cover" />
+                                    }
+                                    else
+                                    {
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-xs font-bold text-white">
+                                            @(string.IsNullOrWhiteSpace(e.FullName) ? "?" : e.FullName.Trim()[..1].ToUpperInvariant())
+                                        </span>
+                                    }
                                     <div class="min-w-0">
                                         <p class="font-semibold text-slate-800 dark:text-slate-100">@e.FullName</p>
                                         <p class="text-xs text-slate-400 dark:text-slate-500">@e.Email</p>

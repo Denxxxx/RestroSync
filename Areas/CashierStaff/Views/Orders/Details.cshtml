@@ -1,0 +1,390 @@
+@model RestroSync.Models.ViewModels.CashierBillViewModel
+@{
+    ViewData["Title"] = "Bill";
+    ViewData["ActiveMenu"] = "Orders";
+
+    var order = Model.Order;
+    var restaurant = Model.Restaurant;
+
+    // ---- letterhead ----------------------------------------------------------------
+    var cashierName = (order.User?.FullName ?? order.User?.Email ?? "Staff").Trim();
+    var hostName = cashierName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Staff";
+
+    var station = order.Table?.TableNumber is string tableNumber
+        ? $"TAB {tableNumber.ToUpperInvariant()}"
+        : order.OrderType == "Takeaway" ? "TAKE-OUT" : order.OrderType.ToUpperInvariant();
+    var heading = order.CustomerName is { Length: > 0 } customer ? $"{station} ({customer})" : station;
+
+    // ---- payment line (like "AMEX ###########19883") --------------------------------
+    string paymentLine;
+    if (order.PaidAt is null)
+    {
+        paymentLine = "UNPAID";
+    }
+    else
+    {
+        var paidWith = (order.PaymentMethod ?? "PAID").ToUpperInvariant();
+        paymentLine = string.IsNullOrWhiteSpace(order.PaymentReference) ? paidWith : $"{paidWith} {order.PaymentReference}";
+    }
+
+    // ---- deterministic barcode built from the order number --------------------------
+    // No barcode library: each character contributes three bars so the pattern looks like
+    // a real 1D code, but modules stay >= ~0.9 mm so a 203 dpi thermal head renders them
+    // as separate bars instead of blurring into one solid block.
+    var barcodeSource = order.OrderNumber;
+    var bars = new List<(int Width, bool IsBar)>();
+    bars.Add((6, false)); // quiet zone
+    foreach (var character in barcodeSource)
+    {
+        var value = character;
+        bars.Add((2 + value % 3 * 2, true));
+        bars.Add((2 + value % 2 * 2, false));
+        bars.Add((2 + value / 3 % 3 * 2, true));
+        bars.Add((2, false));
+        bars.Add((2 + value % 2 * 2, true));
+        bars.Add((3, false));
+    }
+    bars.Add((6, false)); // quiet zone
+    var barcodeWidth = bars.Sum(b => b.Width);
+
+    var badge = order.Status switch
+    {
+        "Paid" or "Completed" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+        "Cancelled" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+        "Open" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+        _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+    };
+}
+
+<style>
+    /* 80 mm thermal roll: the receipt IS the printed page. */
+    @@page {
+        size: 80mm auto;
+        margin: 4mm;
+    }
+
+    @@media print {
+        html, body { background: #fff !important; }
+        .receipt {
+            width: 72mm !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+        }
+    }
+</style>
+
+@await Html.PartialAsync("_Toast")
+
+<!-- Screen-only toolbar -->
+<div class="no-print flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">@order.OrderNumber</h1>
+            <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold @badge">@order.Status</span>
+            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700/60 dark:text-slate-300">@order.OrderType</span>
+        </div>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@restaurant.RestaurantName · Opened by @(order.User?.Email ?? "staff")</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="print-bill"
+                class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.32 0H6.34m11.32 0l.224-2.457M6.34 18l-.224-2.457M6.34 18h11.32M6.116 15.543A2.25 2.25 0 018.32 13.5h7.36a2.25 2.25 0 012.204 2.043M16.5 6.75V4.5a2.25 2.25 0 00-2.25-2.25h-4.5A2.25 2.25 0 007.5 4.5v2.25m9 0h-9" /></svg>
+            Print receipt
+        </button>
+        <a asp-area="CashierStaff" asp-controller="Orders" asp-action="Index"
+           class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+            All orders
+        </a>
+    </div>
+</div>
+
+<p class="no-print mt-6 text-xs text-slate-400 dark:text-slate-500">Receipt preview — this is exactly what prints on an 80 mm roll.</p>
+
+<div class="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-3">
+
+    <!-- Receipt (prints as-is) -->
+    <div class="lg:col-span-2">
+        <div class="receipt print-area mx-auto w-full max-w-[340px] rounded-lg border border-slate-200 bg-white px-5 py-6 font-mono text-[11px] leading-relaxed text-black shadow-sm">
+
+            <!-- Letterhead -->
+            <div class="text-center">
+                <p class="text-[15px] font-bold uppercase tracking-wide">@restaurant.RestaurantName</p>
+                @if (!string.IsNullOrWhiteSpace(restaurant.Address))
+                {
+                    <p>@restaurant.Address</p>
+                }
+            </div>
+
+            <!-- When / where / who / how paid -->
+            <div class="mt-3 space-y-0.5">
+                <div class="flex justify-between gap-2">
+                    <span>@order.CreatedAt.ToLocalTime().ToString("MM/dd/yyyy")</span>
+                    <span>@order.CreatedAt.ToLocalTime().ToString("hh:mm tt")</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="min-w-0 break-words">@heading.ToUpperInvariant()</span>
+                    <span class="shrink-0">HOST @hostName.ToUpperInvariant()</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                    <span class="min-w-0 break-words">@paymentLine.ToUpperInvariant()</span>
+                    <span class="shrink-0">@order.OrderNumber</span>
+                </div>
+            </div>
+
+            <!-- Items -->
+            <div class="mt-3 border-t border-dashed border-black pt-2">
+                <div class="flex font-bold">
+                    <span class="w-8 shrink-0">QTY</span>
+                    <span class="min-w-0 flex-1">DESC</span>
+                    <span class="w-20 shrink-0 text-right">AMT</span>
+                </div>
+            </div>
+            <div class="space-y-0.5 border-t border-dashed border-black pt-1">
+                @foreach (var line in order.Items)
+                {
+                    <div class="flex gap-2">
+                        <span class="w-8 shrink-0">@line.Qty</span>
+                        <span class="min-w-0 flex-1 break-words">@line.MenuItem.MenuName.ToUpperInvariant()</span>
+                        <span class="w-20 shrink-0 text-right">@($"₱{line.Subtotal:N2}")</span>
+                    </div>
+                }
+                @if (order.Items.Count == 0)
+                {
+                    <p>NO ITEMS</p>
+                }
+            </div>
+
+            <!-- Totals -->
+            <div class="mt-1 space-y-0.5 border-t border-dashed border-black pt-1">
+                <div class="flex justify-end gap-2">
+                    <span class="w-24 text-right">SUBTOTAL</span>
+                    <span class="w-20 text-right">@($"₱{order.Subtotal:N2}")</span>
+                </div>
+                @if (order.Discount > 0)
+                {
+                    <div class="flex justify-end gap-2">
+                        <span class="w-24 text-right">DISCOUNT</span>
+                        <span class="w-20 text-right">-@($"₱{order.Discount:N2}")</span>
+                    </div>
+                    @if (order.Promotion is not null)
+                    {
+                        <div class="flex justify-end">
+                            <span class="w-44 break-words text-right text-[10px]">
+                                @order.Promotion.PromotionName.ToUpperInvariant()@(string.IsNullOrWhiteSpace(order.Promotion.Code) ? "" : $" · {order.Promotion.Code}")
+                            </span>
+                        </div>
+                    }
+                }
+                <div class="flex justify-end gap-2">
+                    <span class="w-24 text-right">TAX</span>
+                    <span class="w-20 text-right">@($"₱{order.Tax:N2}")</span>
+                </div>
+                <div class="mt-1 flex justify-end gap-2 border-t border-dashed border-black pt-1 text-[13px] font-bold">
+                    <span class="w-24 text-right">BALANCE</span>
+                    <span class="w-20 text-right">@($"₱{order.Total:N2}")</span>
+                </div>
+            </div>
+
+            <!-- Booking / kitchen note -->
+            @if (!string.IsNullOrWhiteSpace(order.Notes) || Model.ReservationLabel is not null)
+            {
+                <div class="mt-2 space-y-0.5 border-t border-dashed border-black pt-2">
+                    @if (Model.ReservationLabel is not null)
+                    {
+                        <p class="break-words">BOOKING: @Model.ReservationLabel.ToUpperInvariant()</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(order.Notes))
+                    {
+                        <p class="break-words">NOTE: @order.Notes.ToUpperInvariant()</p>
+                    }
+                </div>
+            }
+
+            <!-- Barcode + footer -->
+            <div class="mt-3 border-t border-dashed border-black pt-3 text-center">
+                <svg class="h-14 w-full" viewBox="0 0 @barcodeWidth 40" preserveAspectRatio="none" role="img" aria-label="Order barcode @order.OrderNumber">
+                    @{ var cursor = 0; }
+                    @foreach (var bar in bars)
+                    {
+                        if (bar.IsBar)
+                        {
+                            <rect x="@cursor" y="0" width="@bar.Width" height="40" fill="#000000" />
+                        }
+                        cursor += bar.Width;
+                    }
+                </svg>
+                <p class="mt-1 tracking-[0.3em]">@order.OrderNumber</p>
+                <p class="mt-2 font-bold">*** THANK YOU ***</p>
+                @if (order.PaidAt is not null)
+                {
+                    <p>@order.PaidAt.Value.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt")</p>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Actions (screen only) -->
+    <div class="no-print space-y-4">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Manage bill</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">@(Model.IsClosed ? "This bill is closed" : "Take payment, adjust items or apply a discount")</p>
+            </div>
+            <div class="space-y-3 p-5">
+                @if (Model.CanTakePayment)
+                {
+                    <a asp-area="CashierStaff" asp-controller="Orders" asp-action="Pay" asp-route-id="@order.OrderId"
+                       class="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" /></svg>
+                        Take payment · @($"₱{order.Total:N2}")
+                    </a>
+                }
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900/40">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">Type</p>
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">@order.OrderType</p>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900/40">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">Table</p>
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">@(order.Table?.TableNumber ?? "—")</p>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900/40">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">Customer</p>
+                        <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">@(string.IsNullOrWhiteSpace(order.CustomerName) ? "—" : order.CustomerName)</p>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900/40">
+                        <p class="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">Payment</p>
+                        <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                            @if (order.PaidAt is null)
+                            {
+                                <span>Unpaid</span>
+                            }
+                            else
+                            {
+                                <span>@order.PaymentMethod@(string.IsNullOrWhiteSpace(order.PaymentReference) ? "" : $" · {order.PaymentReference}")</span>
+                            }
+                        </p>
+                    </div>
+                </div>
+
+                @if (!Model.IsClosed)
+                {
+                    <div class="border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <form method="post" asp-area="CashierStaff" asp-controller="Orders" asp-action="AddItem" asp-route-id="@order.OrderId" class="space-y-2" data-validate>
+                            <label for="add-item" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Add an item</label>
+                            <select id="add-item" name="menuItemId" required
+                                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                @foreach (var m in Model.Menu)
+                                {
+                                    <option value="@m.MenuItemId">@m.Name · @($"₱{m.Price:N2}")</option>
+                                }
+                            </select>
+                            <div class="flex items-center gap-2">
+                                <input type="number" name="qty" value="1" min="1" max="999" aria-label="Quantity"
+                                       class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                                <button type="submit" class="flex-1 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">Add to bill</button>
+                            </div>
+                            <p data-field-error="qty" class="hidden text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+                        </form>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <label for="promotion" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Promotion</label>
+
+                        @if (order.Promotion is not null)
+                        {
+                            <p class="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                                Applied: @order.Promotion.PromotionName — −@($"₱{order.Discount:N2}")
+                            </p>
+                        }
+
+                        @if (Model.EligiblePromotions.Count == 0)
+                        {
+                            <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">
+                                @(order.Promotion is null
+                                    ? "No promotion is running for this bill right now."
+                                    : "No other promotion is running for this bill.")
+                            </p>
+                        }
+                        else
+                        {
+                            <form method="post" asp-area="CashierStaff" asp-controller="Orders" asp-action="ApplyPromotion" asp-route-id="@order.OrderId" class="mt-2 space-y-2">
+                                <select id="promotion" name="promotionId"
+                                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                                    @foreach (var promotion in Model.EligiblePromotions)
+                                    {
+                                        <option value="@promotion.PromotionId" selected="@(order.PromotionId == promotion.PromotionId)">
+                                            @promotion.DisplayName · @promotion.Label · −@($"₱{promotion.Amount:N2}")
+                                        </option>
+                                    }
+                                </select>
+                                <button type="submit" class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                                    Apply promotion
+                                </button>
+                            </form>
+                        }
+                        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">The promotion is priced against this bill; tax follows the discounted subtotal.</p>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <label for="discount" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Manual discount</label>
+                        <form method="post" asp-area="CashierStaff" asp-controller="Orders" asp-action="SetDiscount" asp-route-id="@order.OrderId" class="mt-2 space-y-2" data-validate>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm text-slate-400">₱</span>
+                                <input type="number" id="discount" name="discount" value="@order.Discount.ToString("0.00")" min="0" step="0.01"
+                                       class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-right text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                                <button type="submit" class="flex-1 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">Apply</button>
+                            </div>
+                            <p data-field-error="discount" class="hidden text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500">An amount typed here replaces any promotion above.</p>
+                        </form>
+
+                        @if (order.Discount > 0)
+                        {
+                            <form method="post" asp-area="CashierStaff" asp-controller="Orders" asp-action="SetDiscount" asp-route-id="@order.OrderId" class="mt-2">
+                                <input type="hidden" name="discount" value="0" />
+                                <button type="submit" class="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700">
+                                    Remove discount
+                                </button>
+                            </form>
+                        }
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <form method="post" asp-area="CashierStaff" asp-controller="Orders" asp-action="Cancel" asp-route-id="@order.OrderId"
+                              data-confirm="Cancel order @order.OrderNumber? The bill becomes void and cannot be reopened." data-confirm-ok="Cancel order">
+                            <button type="submit" class="w-full rounded-lg border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                                Void / cancel order
+                            </button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <p class="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+                        @(order.Status == "Cancelled" ? "This order was cancelled." : "This bill is settled and can no longer be changed.")
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var printButton = document.getElementById('print-bill');
+            if (printButton) {
+                printButton.addEventListener('click', function () {
+                    window.print();
+                });
+            }
+        })();
+    </script>
+}

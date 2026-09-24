@@ -25,6 +25,21 @@ public class Receiving
     /// <summary>DRAFT | CONFIRMED | CANCELLED.</summary>
     public string Status { get; set; } = "DRAFT";
 
+    /// <summary>
+    /// The supplier's own invoice / reference number for this delivery, written down from their
+    /// paperwork. It is what the accounts team matches the delivery against when they pay.
+    /// </summary>
+    public string? SupplierInvoiceNumber { get; set; }
+
+    /// <summary>UNPAID | PARTIAL | PAID — how far this delivery has been settled with the supplier.</summary>
+    public string PaymentStatus { get; set; } = "UNPAID";
+
+    /// <summary>How much of this delivery has been paid to the supplier so far.</summary>
+    public decimal AmountPaid { get; set; }
+
+    /// <summary>Set when the delivery is marked PAID.</summary>
+    public DateTime? PaidAt { get; set; }
+
     public string? Notes { get; set; }
 
     /// <summary>Set when the receiving is confirmed and stock is created.</summary>

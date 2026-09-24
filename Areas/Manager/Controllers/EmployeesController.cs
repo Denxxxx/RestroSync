@@ -68,7 +68,8 @@ public class EmployeesController : Controller
                 Email = m.User.Email ?? string.Empty,
                 Role = m.Role,
                 IsActive = m.User.IsActive,
-                AddedAt = m.CreatedAt
+                AddedAt = m.CreatedAt,
+                ProfilePictureUrl = m.User.ProfilePictureUrl
             })
             .OrderByDescending(r => r.IsActive)
             .ThenBy(r => r.FullName)
