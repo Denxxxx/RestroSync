@@ -20,3 +20,5 @@ Thumbs.db
 
 appsettings.json
 appsettings.*.json
+*.publishsettings
+*.PublishSettings
