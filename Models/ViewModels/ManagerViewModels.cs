@@ -41,6 +41,10 @@ public class ManagerMenuItemRow
     public int CategoryId { get; set; }
     public string CategoryName { get; set; } = string.Empty;
     public decimal Price { get; set; }
+
+    /// <summary>Cloudinary url of the dish photo, or null when the placeholder is shown instead.</summary>
+    public string? MenuImg { get; set; }
+
     public bool IsAvailable { get; set; }
     public int PreparationTime { get; set; }
     public string Status { get; set; } = "Active";

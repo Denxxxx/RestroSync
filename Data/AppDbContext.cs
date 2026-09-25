@@ -342,6 +342,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
             e.Property(m => m.MenuName).HasMaxLength(150).IsRequired();
             e.Property(m => m.Description).HasMaxLength(500);
             e.Property(m => m.MenuImg).HasMaxLength(500);
+            e.Property(m => m.MenuImgPublicId).HasMaxLength(200);
             e.Property(m => m.Status).HasMaxLength(20).IsRequired();
             e.Property(m => m.Price).HasPrecision(18, 2);
         });

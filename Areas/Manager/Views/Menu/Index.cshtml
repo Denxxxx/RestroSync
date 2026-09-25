@@ -87,11 +87,17 @@
                             data-status="@(m.Status == "Active" ? "active" : "inactive")"
                             data-availability="@(m.IsAvailable ? "available" : "unavailable")">
                             <td class="px-5 py-3">
-                                <p class="font-semibold text-slate-800 dark:text-slate-100">@m.MenuName</p>
-                                @if (!string.IsNullOrWhiteSpace(m.Description))
-                                {
-                                    <p class="max-w-xs truncate text-xs text-slate-400 dark:text-slate-500">@m.Description</p>
-                                }
+                                <div class="flex items-center gap-3">
+                                    <img src="@MenuImages.For(m.MenuImg)" alt=""
+                                         class="h-10 w-10 shrink-0 rounded-lg bg-slate-100 object-cover dark:bg-slate-700" />
+                                    <div class="min-w-0">
+                                        <p class="font-semibold text-slate-800 dark:text-slate-100">@m.MenuName</p>
+                                        @if (!string.IsNullOrWhiteSpace(m.Description))
+                                        {
+                                            <p class="max-w-xs truncate text-xs text-slate-400 dark:text-slate-500">@m.Description</p>
+                                        }
+                                    </div>
+                                </div>
                             </td>
                             <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@m.CategoryName</td>
                             <td class="px-5 py-3 font-semibold text-slate-800 dark:text-slate-100">@($"₱{m.Price:N2}")</td>
@@ -124,6 +130,7 @@
                                             data-available="@(m.IsAvailable ? "1" : "0")"
                                             data-status="@m.Status"
                                             data-ingredients="@string.Join(",", m.Ingredients.Select(i => $"{i.InventoryId}:{i.QtyReq}"))"
+                                            data-image="@m.MenuImg"
                                             data-tooltip="Edit item"
                                             aria-label="Edit @m.MenuName"
                                             class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200">
@@ -225,7 +232,7 @@
             </button>
         </div>
 
-        <form id="menu-form" method="post" asp-area="Manager" asp-controller="Menu" asp-action="Create" class="mt-5 space-y-4">
+        <form id="menu-form" method="post" enctype="multipart/form-data" asp-area="Manager" asp-controller="Menu" asp-action="Create" class="mt-5 space-y-4">
             <input type="hidden" name="id" value="" />
 
             <div>
@@ -237,6 +244,24 @@
                 <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Description</label>
                 <textarea name="description" rows="2" maxlength="500"
                           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></textarea>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                <div class="flex items-start gap-4">
+                    <img id="menu-image-preview" src="/images/menu-placeholder.svg" alt=""
+                         class="h-20 w-28 shrink-0 rounded-lg bg-slate-100 object-cover dark:bg-slate-700" />
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Photo</p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500">JPG, PNG or WebP up to 5 MB. Leave it empty and the default image is used.</p>
+                        <input type="file" id="menu-image-input" name="image" accept="image/*"
+                               class="mt-2 block w-full cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-600 dark:border-slate-700 dark:text-slate-300 dark:file:bg-slate-700 dark:file:text-slate-200" />
+                        <label id="menu-image-remove-wrap" class="mt-2 hidden cursor-pointer items-center gap-2 text-xs font-medium text-rose-600 dark:text-rose-400">
+                            <input type="checkbox" name="removeImage" value="true"
+                                   class="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-200 dark:border-slate-600 dark:bg-slate-800" />
+                            Remove the current photo (fall back to the default image)
+                        </label>
+                    </div>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -324,6 +349,37 @@
         var empty = document.getElementById('ingredient-empty');
         var template = document.getElementById('ingredient-row-template');
 
+        var imageInput = document.getElementById('menu-image-input');
+        var imagePreview = document.getElementById('menu-image-preview');
+        var removeWrap = document.getElementById('menu-image-remove-wrap');
+        var removeCheck = removeWrap ? removeWrap.querySelector('input[name="removeImage"]') : null;
+        var placeholder = '/images/menu-placeholder.svg';
+        var previewUrl = null;
+
+        // The preview shows the file the manager just picked — nothing is uploaded until Save.
+        function dropPreview() {
+            if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+        }
+
+        function applyImage(url) {
+            dropPreview();
+            if (imagePreview) imagePreview.src = url || placeholder;
+            // "Remove photo" only makes sense when there is a photo to remove.
+            if (removeWrap) removeWrap.classList.toggle('hidden', !url);
+            if (removeCheck) removeCheck.checked = false;
+            if (imageInput) imageInput.value = '';
+        }
+
+        if (imageInput) {
+            imageInput.addEventListener('change', function () {
+                dropPreview();
+                var file = imageInput.files && imageInput.files[0];
+                if (!file) { if (imagePreview) imagePreview.src = placeholder; return; }
+                previewUrl = URL.createObjectURL(file);
+                if (imagePreview) imagePreview.src = previewUrl;
+            });
+        }
+
         // The same form posts to Create or Edit depending on the dialog mode.
         var createAction = form.getAttribute('action');
         var editAction = createAction.replace(/\/Create$/, '/Edit');
@@ -364,6 +420,7 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             modal.setAttribute('aria-hidden', 'true');
+            dropPreview();
         }
 
         function openAdd() {
@@ -372,6 +429,7 @@
             form.querySelector('[name="id"]').value = '';
             form.querySelector('[name="isAvailable"]').checked = true;
             title.textContent = 'Add menu item';
+            applyImage(null);
             clearRows();
             addRow();
             show();
@@ -392,6 +450,9 @@
             var categoryField = form.querySelector('[name="categoryId"]');
             categoryField.value = btn.getAttribute('data-category-id') || '';
             form.querySelector('[name="newCategory"]').value = '';
+
+            // Shows this item's own photo (or the shared placeholder when it has none).
+            applyImage(btn.getAttribute('data-image'));
 
             title.textContent = 'Edit menu item';
             clearRows();

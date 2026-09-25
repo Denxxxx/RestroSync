@@ -20,6 +20,13 @@ public class MenuItem
 
     public string? MenuImg { get; set; }
 
+    /// <summary>
+    /// Cloudinary public id of the photo in <see cref="MenuImg"/>. Kept so replacing the photo can
+    /// destroy the previous asset instead of leaving it orphaned in storage. Null = no photo, and
+    /// the UI falls back to the shared placeholder image.
+    /// </summary>
+    public string? MenuImgPublicId { get; set; }
+
     public bool IsAvailable { get; set; } = true;
 
     /// <summary>Preparation time in minutes.</summary>

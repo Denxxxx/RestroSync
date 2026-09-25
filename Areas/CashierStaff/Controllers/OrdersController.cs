@@ -937,7 +937,8 @@ public class OrdersController : Controller
                 Name = item.MenuName,
                 Category = item.Category?.CategoryName ?? "Uncategorised",
                 Price = item.Price,
-                PreparationTime = item.PreparationTime
+                PreparationTime = item.PreparationTime,
+                ImageUrl = MenuImages.For(item.MenuImg)
             };
 
             // A dish with no recipe consumes nothing, so the kitchen can always make it.
@@ -999,7 +1000,8 @@ public class OrdersController : Controller
                 Name = m.MenuName,
                 Category = m.Category?.CategoryName ?? "Uncategorised",
                 Price = m.Price,
-                PreparationTime = m.PreparationTime
+                PreparationTime = m.PreparationTime,
+                ImageUrl = MenuImages.For(m.MenuImg)
             })
             .OrderBy(m => m.Category).ThenBy(m => m.Name)
             .ToList();

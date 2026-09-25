@@ -20,11 +20,18 @@ public class MenuController : Controller
 {
     private readonly AppDbContext _db;
     private readonly TenantService _tenant;
+    private readonly CloudinaryService _cloudinary;
+    private readonly ILogger<MenuController> _logger;
 
-    public MenuController(AppDbContext db, TenantService tenant)
+    /// <summary>Photos bigger than this are refused before Cloudinary is ever called.</summary>
+    private const long MaxImageBytes = 5 * 1024 * 1024;
+
+    public MenuController(AppDbContext db, TenantService tenant, CloudinaryService cloudinary, ILogger<MenuController> logger)
     {
         _db = db;
         _tenant = tenant;
+        _cloudinary = cloudinary;
+        _logger = logger;
     }
 
     public async Task<IActionResult> Index()
@@ -61,6 +68,7 @@ public class MenuController : Controller
             CategoryId = m.CategoryId,
             CategoryName = m.Category.CategoryName,
             Price = m.Price,
+            MenuImg = m.MenuImg,
             IsAvailable = m.IsAvailable,
             PreparationTime = m.PreparationTime,
             Status = m.Status,
@@ -108,7 +116,7 @@ public class MenuController : Controller
     public async Task<IActionResult> Create(
         string menuName, string? description, int? categoryId, string? newCategory,
         decimal price, bool isAvailable, int preparationTime, string status,
-        string[]? ingredientId, string[]? qtyReq)
+        string[]? ingredientId, string[]? qtyReq, IFormFile? image)
     {
         var (restaurant, error) = await ResolveBranchAsync();
         if (restaurant is null)
@@ -139,6 +147,15 @@ public class MenuController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        // The photo is uploaded BEFORE the row is written: if Cloudinary refuses the file the item is
+        // not created either, so a manager never ends up with a dish that silently lost its picture.
+        var upload = await TryUploadImageAsync(image, restaurant.RestaurantId);
+        if (upload.Error is not null)
+        {
+            TempData["ErrorMessage"] = upload.Error;
+            return RedirectToAction(nameof(Index));
+        }
+
         var item = new MenuItem
         {
             RestaurantId = restaurant.RestaurantId,
@@ -146,6 +163,8 @@ public class MenuController : Controller
             MenuName = menuName,
             Description = description,
             Price = price,
+            MenuImg = upload.Photo?.SecureUrl,
+            MenuImgPublicId = upload.Photo?.PublicId,
             IsAvailable = isAvailable,
             PreparationTime = preparationTime,
             Status = status,
@@ -168,7 +187,7 @@ public class MenuController : Controller
     public async Task<IActionResult> Edit(
         int id, string menuName, string? description, int? categoryId, string? newCategory,
         decimal price, bool isAvailable, int preparationTime, string status,
-        string[]? ingredientId, string[]? qtyReq)
+        string[]? ingredientId, string[]? qtyReq, IFormFile? image, bool removeImage)
     {
         var (restaurant, error) = await ResolveBranchAsync();
         if (restaurant is null)
@@ -209,6 +228,28 @@ public class MenuController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        // A new file REPLACES the photo; ticking "remove" clears it back to the shared placeholder.
+        // Either way the asset we stop referencing is destroyed AFTER the row is saved below.
+        var previousPublicId = item.MenuImgPublicId;
+
+        if (image is { Length: > 0 })
+        {
+            var upload = await TryUploadImageAsync(image, restaurant.RestaurantId);
+            if (upload.Error is not null)
+            {
+                TempData["ErrorMessage"] = upload.Error;
+                return RedirectToAction(nameof(Index));
+            }
+
+            item.MenuImg = upload.Photo!.SecureUrl;
+            item.MenuImgPublicId = upload.Photo.PublicId;
+        }
+        else if (removeImage)
+        {
+            item.MenuImg = null;
+            item.MenuImgPublicId = null;
+        }
+
         item.MenuName = menuName;
         item.Description = description;
         item.CategoryId = category.CategoryId;
@@ -221,7 +262,54 @@ public class MenuController : Controller
         var linked = await SyncIngredientsAsync(item, ingredientId, qtyReq, restaurant.RestaurantId);
         await _db.SaveChangesAsync();
 
+        // Only once the row has let go of the old asset: an image must never be destroyed while the
+        // item still points at it.
+        if (item.MenuImgPublicId != previousPublicId)
+        {
+            await DeleteImageAsync(previousPublicId);
+        }
+
         TempData["SuccessMessage"] = $"\"{item.MenuName}\" was updated with {linked} ingredient(s).";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Drops a dish's photo: the item stops pointing at it AND the asset is destroyed on Cloudinary, so
+    /// removing a picture frees the storage instead of leaving an orphan behind. The shared placeholder
+    /// takes over on the menu list and on the till.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveImage(int id)
+    {
+        var (restaurant, error) = await ResolveBranchAsync();
+        if (restaurant is null)
+        {
+            return error!;
+        }
+
+        var item = await _db.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.RestaurantId == restaurant.RestaurantId);
+        if (item is null)
+        {
+            TempData["ErrorMessage"] = "Menu item not found on this branch.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (string.IsNullOrWhiteSpace(item.MenuImg) && string.IsNullOrWhiteSpace(item.MenuImgPublicId))
+        {
+            TempData["ErrorMessage"] = $"\"{item.MenuName}\" has no photo to remove.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var previousPublicId = item.MenuImgPublicId;
+        item.MenuImg = null;
+        item.MenuImgPublicId = null;
+        item.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        await DeleteImageAsync(previousPublicId);
+
+        TempData["SuccessMessage"] = $"The photo of \"{item.MenuName}\" was removed — the default image is shown now.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -278,6 +366,71 @@ public class MenuController : Controller
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>
+    /// Uploads an optional dish photo. Returns the uploaded asset and a ready-to-show error message —
+    /// exactly one of the two is ever set, and no photo at all (null file) is not an error.
+    /// </summary>
+    private async Task<(CloudinaryUpload? Photo, string? Error)> TryUploadImageAsync(IFormFile? image, int restaurantId)
+    {
+        if (image is null || image.Length == 0)
+        {
+            return (null, null);
+        }
+
+        if (image.Length > MaxImageBytes)
+        {
+            return (null, "That photo is larger than 5 MB. Please pick a smaller one.");
+        }
+
+        if (image.ContentType is null || !image.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, "Only image files (JPG, PNG or WebP) can be used as a menu photo.");
+        }
+
+        if (!_cloudinary.IsConfigured)
+        {
+            return (null, "Photo uploads are not configured yet — ask the platform admin to add the Cloudinary keys.");
+        }
+
+        try
+        {
+            await using var stream = image.OpenReadStream();
+            var photo = await _cloudinary.UploadMenuImageAsync(
+                stream, image.FileName, image.ContentType, restaurantId, HttpContext.RequestAborted);
+
+            return (photo, null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Uploading a menu photo for branch {RestaurantId} failed.", restaurantId);
+
+            return (null, ex is InvalidOperationException
+                ? $"The photo could not be uploaded — {ex.Message}"
+                : "The photo could not be uploaded. Please try again.");
+        }
+    }
+
+    /// <summary>
+    /// Destroys a Cloudinary asset we have stopped referencing. Best effort on purpose: a storage hiccup
+    /// must never undo a change the manager already made, so it only logs.
+    /// </summary>
+    private async Task DeleteImageAsync(string? publicId)
+    {
+        if (string.IsNullOrWhiteSpace(publicId))
+        {
+            return;
+        }
+
+        try
+        {
+            await _cloudinary.DeleteAsync(publicId, HttpContext.RequestAborted);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Deleting Cloudinary asset {PublicId} failed.", publicId);
+        }
+    }
 
     private async Task<(Restaurant? Restaurant, IActionResult? Error)> ResolveBranchAsync()
     {

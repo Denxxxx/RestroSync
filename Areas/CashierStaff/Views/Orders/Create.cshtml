@@ -158,8 +158,10 @@
                                 data-name="@m.Name"
                                 data-price="@m.Price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
                                 data-category="@m.Category"
-                                class="group flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-900/40 dark:hover:border-emerald-500">
-                            <div class="min-w-0">
+                                class="group flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-900/40 dark:hover:border-emerald-500">
+                            <img src="@m.ImageUrl" alt="" loading="lazy"
+                                 class="mb-3 h-40 w-full shrink-0 rounded-lg bg-slate-100 object-cover dark:bg-slate-800" />
+                            <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">@m.Name</p>
                                 <p class="mt-0.5 truncate text-xs text-slate-400 dark:text-slate-500">
                                     @m.Category@(m.PreparationTime > 0 ? $" · {m.PreparationTime} min" : "")

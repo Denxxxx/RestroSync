@@ -263,3 +263,95 @@
     if (e.key === 'Escape') hide();
   });
 })();
+
+/**
+ * Navigation skeleton.
+ *
+ * RestroSync is server-rendered, so a link click or a form post is a full round trip and the
+ * browser keeps showing the OLD page until the new HTML lands. This lays a skeleton over the
+ * content column once a response takes longer than DELAY, so a slow page reads as "loading"
+ * rather than "nothing happened".
+ *
+ * Nothing is intercepted — the browser still navigates normally, this is purely visual. The
+ * delay is what stops it flashing on fast responses; it is skipped entirely when a handler
+ * registered above has already cancelled the event (the confirm dialog asks first), and for
+ * links that open a new tab, download, or are same-page anchors.
+ */
+(() => {
+  'use strict';
+
+  const DELAY = 200;
+  const repeat = (n, html) => Array.from({ length: n }, () => html).join('');
+  const BLOCK = 'animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700';
+
+  let overlay = null;
+  let timer = null;
+
+  const build = () => {
+    const el = document.createElement('div');
+    el.id = 'rs-nav-skeleton';
+    el.setAttribute('aria-hidden', 'true');
+    el.className = 'fixed z-[200] hidden overflow-hidden bg-[#f6f7f5] p-4 sm:p-6 lg:p-8 dark:bg-slate-900';
+
+    // A generic page shape: title, a row of summary cards, then a list/table block.
+    el.innerHTML = `
+      <div class="${BLOCK} h-8 w-52"></div>
+      <div class="${BLOCK} mt-3 h-4 w-72"></div>
+      <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        ${repeat(4, `<div class="${BLOCK} h-24 rounded-xl"></div>`)}
+      </div>
+      <div class="mt-6 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700/60 dark:bg-slate-800/60">
+        <div class="${BLOCK} h-5 w-40"></div>
+        <div class="mt-4 space-y-3">${repeat(6, `<div class="${BLOCK} h-10"></div>`)}</div>
+      </div>`;
+
+    document.body.appendChild(el);
+    return el;
+  };
+
+  const show = () => {
+    if (!overlay) overlay = build();
+
+    // Sit inside the content column so the sidebar and navbar stay visible; a full-screen cover
+    // would blank the whole app and make the chrome flicker on every click.
+    const column = document.querySelector('#app-content main');
+    const bar = document.querySelector('#app-content > :first-child');
+
+    overlay.style.top = `${bar ? bar.getBoundingClientRect().height : 0}px`;
+    overlay.style.left = `${column ? column.getBoundingClientRect().left : 0}px`;
+    overlay.style.right = '0px';
+    overlay.style.bottom = '0px';
+    overlay.classList.remove('hidden');
+  };
+
+  const hide = () => {
+    window.clearTimeout(timer);
+    if (overlay) overlay.classList.add('hidden');
+  };
+
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+    const link = e.target.closest?.('a[href]');
+    if (!link || link.target || link.hasAttribute('download')) return;
+
+    const href = link.getAttribute('href');
+    if (!href || href.startsWith('#') || /^(mailto:|tel:|javascript:)/i.test(href)) return;
+    if (link.origin !== location.origin) return;
+    if (link.pathname === location.pathname && link.search === location.search) return;
+
+    timer = window.setTimeout(show, DELAY);
+  });
+
+  document.addEventListener('submit', (e) => {
+    // The confirm dialog is registered before this one and cancels the submit while it asks —
+    // in that case the real post happens later, via form.submit(), and gets no skeleton.
+    if (e.defaultPrevented) return;
+
+    timer = window.setTimeout(show, DELAY);
+  });
+
+  // Restored from the back/forward cache: the whole DOM was frozen, so drop the skeleton rather
+  // than leave it covering a page that is already rendered.
+  window.addEventListener('pageshow', hide);
+})();

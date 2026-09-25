@@ -455,6 +455,10 @@ namespace RestroSync.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
+                    b.Property<string>("MenuImgPublicId")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<string>("MenuName")
                         .IsRequired()
                         .HasMaxLength(150)

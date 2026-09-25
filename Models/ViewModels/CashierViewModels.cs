@@ -1,3 +1,5 @@
+using RestroSync.Services;
+
 namespace RestroSync.Models.ViewModels;
 
 /// <summary>
@@ -108,7 +110,11 @@ public class PosMenuItemRow
 
     public int PreparationTime { get; set; }
 
-    /// <summary>Inventory consumed per serving: inventory id → quantity required.</summary>
+    /// <summary>
+    /// The dish photo shown on the till's menu card. Always usable: a dish with no photo of its own
+    /// resolves to the shared placeholder rather than a broken image.
+    /// </summary>
+    public string ImageUrl { get; set; } = MenuImages.Placeholder;
     public Dictionary<int, int> Recipe { get; set; } = new();
 
     /// <summary>
