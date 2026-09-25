@@ -16,6 +16,11 @@ namespace RestroSync.Controllers;
 /// Identity. The platform_admins table marks which users are platform administrators (role
 /// separation); tenant roles come from organisation/restaurant memberships. All roles are
 /// derived from these tables, never stored as Identity roles.
+///
+/// The actions carry EXPLICIT route templates ("Login" / "Logout") instead of relying on the
+/// conventional {controller}/{action} pattern. Without them the controller's own name would
+/// expose them a second time at /RestroSync/Login, because the class is called
+/// "RestroSyncController" — the only canonical URLs are /Login and /Logout.
 /// </summary>
 public class RestroSyncController : Controller
 {
@@ -33,7 +38,7 @@ public class RestroSyncController : Controller
         _tenant = tenant;
     }
 
-    [HttpGet]
+    [HttpGet("Login")]
     [AllowAnonymous]
     public async Task<IActionResult> Login(string? returnUrl = null)
     {
@@ -55,7 +60,7 @@ public class RestroSyncController : Controller
         return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
-    [HttpPost]
+    [HttpPost("Login")]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model)
@@ -114,7 +119,7 @@ public class RestroSyncController : Controller
         return View(model);
     }
 
-    [HttpPost]
+    [HttpPost("Logout")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {

@@ -169,20 +169,10 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
-// Everything is served from the site root: the marketing landing is /, the shared login is
-// /Login and the staff areas are /Admin/..., /Manager/... . The auth pages are mapped before
-// the area routes because they live in RestroSyncController — without these two exact routes
-// the default {controller}/{action} pattern would look for a "Login" controller and 404.
-app.MapControllerRoute(
-    name: "login",
-    pattern: "Login",
-    defaults: new { controller = "RestroSync", action = "Login" });
-
-app.MapControllerRoute(
-    name: "logout",
-    pattern: "Logout",
-    defaults: new { controller = "RestroSync", action = "Logout" });
-
+// Everything is served from the site root: the marketing landing is / and the staff areas are
+// /Admin/..., /Manager/... . The auth pages (/Login, /Logout) are ATTRIBUTE-routed on
+// RestroSyncController, because that controller is NAMED "RestroSync" and the conventional
+// default route below would otherwise expose them a second time at /RestroSync/Login.
 app.MapControllerRoute(
     name: "areas",
     pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}")
