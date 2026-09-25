@@ -85,9 +85,9 @@ builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, RestroS
 // Authentication cookie behavior.
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    options.LoginPath = "/RestroSync/Login";
-    options.LogoutPath = "/RestroSync/Logout";
-    options.AccessDeniedPath = "/RestroSync/Login";
+    options.LoginPath = "/Login";
+    options.LogoutPath = "/Logout";
+    options.AccessDeniedPath = "/Login";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
     options.Cookie.HttpOnly = true;
@@ -169,19 +169,23 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
-// Public marketing landing lives at /RestroSync (the bare root / redirects to it, and the
-// shared login stays at /RestroSync/Login). This exact single-segment route is registered
-// before the area routes so /RestroSync resolves to Home/Index, while /RestroSync/Login and
-// /RestroSync/{area}/... still need more segments and are unaffected.
+// Everything is served from the site root: the marketing landing is /, the shared login is
+// /Login and the staff areas are /Admin/..., /Manager/... . The auth pages are mapped before
+// the area routes because they live in RestroSyncController — without these two exact routes
+// the default {controller}/{action} pattern would look for a "Login" controller and 404.
 app.MapControllerRoute(
-    name: "landing",
-    pattern: "RestroSync",
-    defaults: new { controller = "Home", action = "Index" })
-    .WithStaticAssets();
+    name: "login",
+    pattern: "Login",
+    defaults: new { controller = "RestroSync", action = "Login" });
+
+app.MapControllerRoute(
+    name: "logout",
+    pattern: "Logout",
+    defaults: new { controller = "RestroSync", action = "Logout" });
 
 app.MapControllerRoute(
     name: "areas",
-    pattern: "RestroSync/{area:exists}/{controller=Home}/{action=Index}/{id?}")
+    pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.MapControllerRoute(

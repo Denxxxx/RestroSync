@@ -25,14 +25,8 @@ public class HomeController : Controller
             return redirect;
         }
 
-        // The landing page's canonical URL is /RestroSync (see the "landing" route in
-        // Program.cs). When reached at the bare root /, bounce to the canonical URL so the
-        // address bar always shows http://localhost:5078/RestroSync.
-        var path = Request.Path.Value ?? string.Empty;
-        if (path == "/")
-        {
-            return Redirect("/RestroSync" + Request.QueryString);
-        }
+        // The landing page IS the site root, so https://restrosync.runasp.net/ is its
+        // canonical URL and no bounce is needed (see the "default" route in Program.cs).
 
         // Features AND pricing live on this one page, so the plan data has to be loaded here.
         await LoadPlansAsync(cycle);

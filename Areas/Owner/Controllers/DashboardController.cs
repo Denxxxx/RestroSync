@@ -14,13 +14,15 @@ public class DashboardController : Controller
     private readonly TenantService _tenant;
     private readonly Services.StripeService _stripe;
     private readonly BillingTracker _tracker;
+    private readonly IConfiguration _config;
 
-    public DashboardController(AppDbContext db, TenantService tenant, Services.StripeService stripe, BillingTracker tracker)
+    public DashboardController(AppDbContext db, TenantService tenant, Services.StripeService stripe, BillingTracker tracker, IConfiguration config)
     {
         _db = db;
         _tenant = tenant;
         _stripe = stripe;
         _tracker = tracker;
+        _config = config;
     }
 
     public async Task<IActionResult> Index()
@@ -114,12 +116,11 @@ public class DashboardController : Controller
             ? org.StripeCustomerId
             : null;
 
-        var scheme = Request.Scheme;
-        var host = Request.Host.Value;
+        var baseUrl = PublicUrl.BaseUrl(Request, _config);
         // The success page verifies the session and activates the organisation (works with
         // or without the webhook), so reuse the same endpoint as the sign-up checkout.
-        var successUrl = $"{scheme}://{host}/Account/PaymentSuccess?session_id={{CHECKOUT_SESSION_ID}}";
-        var cancelUrl = $"{scheme}://{host}{Url.Action(nameof(Index))}";
+        var successUrl = $"{baseUrl}/Account/PaymentSuccess?session_id={{CHECKOUT_SESSION_ID}}";
+        var cancelUrl = $"{baseUrl}{Url.Action(nameof(Index))}";
 
         try
         {

@@ -79,7 +79,7 @@
                         <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
                             <td class="px-5 py-3">
                                 <p class="font-semibold text-slate-800 dark:text-slate-100">@row.Org.OrgName</p>
-                                <p class="text-xs text-slate-400 dark:text-slate-500">/restrosync/@row.Org.Slug · @row.Org.BillingCycle</p>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">/@row.Org.Slug · @row.Org.BillingCycle</p>
                             </td>
                             <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@(row.OwnerName is null ? row.OwnerEmail ?? "—" : $"{row.OwnerName}")<br /><span class="text-xs text-slate-400">@row.OwnerEmail</span></td>
                             <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">@row.BranchCount</td>

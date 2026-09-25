@@ -11,7 +11,7 @@ namespace RestroSync.Controllers;
 
 /// <summary>
 /// Self-service signup + Stripe billing for business owners renting RestroSync.
-/// Shared login lives in RestroSyncController (/RestroSync/Login).
+/// Shared login lives in RestroSyncController, served at /Login.
 /// </summary>
 public class AccountController : Controller
 {
@@ -20,19 +20,22 @@ public class AccountController : Controller
     private readonly StripeService _stripe;
     private readonly BillingTracker _tracker;
     private readonly ILogger<AccountController> _logger;
+    private readonly IConfiguration _config;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
         AppDbContext db,
         StripeService stripe,
         BillingTracker tracker,
-        ILogger<AccountController> logger)
+        ILogger<AccountController> logger,
+        IConfiguration config)
     {
         _userManager = userManager;
         _db = db;
         _stripe = stripe;
         _tracker = tracker;
         _logger = logger;
+        _config = config;
     }
 
     [HttpGet]
@@ -155,10 +158,9 @@ public class AccountController : Controller
 
         try
         {
-            var scheme = Request.Scheme;
-            var host = Request.Host.Value;
-            var successUrl = $"{scheme}://{host}/Account/PaymentSuccess?session_id={{CHECKOUT_SESSION_ID}}";
-            var cancelUrl = $"{scheme}://{host}/Account/PaymentCancelled?plan={plan.Key}&cycle={cycle}";
+            var baseUrl = PublicUrl.BaseUrl(Request, _config);
+            var successUrl = $"{baseUrl}/Account/PaymentSuccess?session_id={{CHECKOUT_SESSION_ID}}";
+            var cancelUrl = $"{baseUrl}/Account/PaymentCancelled?plan={plan.Key}&cycle={cycle}";
 
             var session = await _stripe.CreateSubscriptionCheckoutAsync(
                 model.Email, null, org.Slug, pricedPlan, cycle, successUrl, cancelUrl);
