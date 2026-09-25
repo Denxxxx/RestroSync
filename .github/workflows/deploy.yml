@@ -27,6 +27,27 @@ jobs:
       - name: Publish
         run: dotnet publish --configuration Release --output ./publish --runtime win-x86
 
+      - name: Check deployment configuration
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.WEBSITE_NAME }}")) {
+            Write-Error "WEBSITE_NAME is EMPTY"
+          } else {
+            Write-Host "WEBSITE_NAME is configured"
+          }
+
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.SERVER_COMPUTER_NAME }}")) {
+            Write-Error "SERVER_COMPUTER_NAME is EMPTY"
+          } else {
+            Write-Host "SERVER_COMPUTER_NAME is configured"
+          }
+
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.SERVER_USERNAME }}")) {
+            Write-Error "SERVER_USERNAME is EMPTY"
+          } else {
+            Write-Host "SERVER_USERNAME is configured"
+          }
+
       - name: Deploy to MonsterASP
         uses: rasmusbuchholdt/simply-web-deploy@2.1.0
         with:
