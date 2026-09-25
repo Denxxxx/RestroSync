@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using RestroSync.Models;
 using RestroSync.Services;
 
 namespace RestroSync.Controllers;
@@ -43,6 +45,22 @@ public class HomeController : Controller
 
         await LoadPlansAsync(cycle);
         return View();
+    }
+
+    /// <summary>
+    /// The target of <c>app.UseExceptionHandler("/Home/Error")</c> in Program.cs. It has to
+    /// exist: without this action the handler re-executes a route that matches nothing, so a
+    /// production exception surfaced as a bare 404 instead of a page the visitor can read.
+    /// Deliberately has no signed-in guard — anyone hitting an error must be able to read it.
+    /// </summary>
+    [HttpGet]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Error()
+    {
+        return View(new ErrorViewModel
+        {
+            RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier
+        });
     }
 
     /// <summary>
