@@ -1,22 +1,16 @@
 namespace RestroSync.Services;
 
 /// <summary>
-/// Builds the absolute base URL for links we hand OUT of the app — currently the Stripe
-/// Checkout success/cancel pages, which Stripe needs as full URLs.
+/// Builds the absolute base URL for links we hand OUT of the app — the Stripe Checkout
+/// success/cancel pages, which Stripe needs as full URLs.
 ///
-/// <c>App:PublicBaseUrl</c> pins those links to the real public origin
-/// (https://restrosync.runasp.net) so they stay on HTTPS regardless of how the request
-/// reached the server. Leave the setting empty to fall back to the current request's
-/// scheme + host, which is what you want when testing Stripe locally.
+/// It is derived from the incoming request on purpose. The browser reached us on a specific
+/// scheme and host, and that is exactly where it has to come back to. Do NOT make this
+/// configurable: a pinned https URL sent buyers to a host with no working HTTPS binding
+/// (ERR_CONNECTION_RESET) after a successful payment, and left paying customers unactivated.
+/// Once HTTPS is enabled the request scheme becomes https on its own and this follows.
 /// </summary>
 public static class PublicUrl
 {
-    public static string BaseUrl(HttpRequest request, IConfiguration config)
-    {
-        var configured = config["App:PublicBaseUrl"];
-
-        return string.IsNullOrWhiteSpace(configured)
-            ? $"{request.Scheme}://{request.Host.Value}"
-            : configured.TrimEnd('/');
-    }
+    public static string BaseUrl(HttpRequest request) => $"{request.Scheme}://{request.Host.Value}";
 }

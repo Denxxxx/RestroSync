@@ -20,22 +20,19 @@ public class AccountController : Controller
     private readonly StripeService _stripe;
     private readonly BillingTracker _tracker;
     private readonly ILogger<AccountController> _logger;
-    private readonly IConfiguration _config;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
         AppDbContext db,
         StripeService stripe,
         BillingTracker tracker,
-        ILogger<AccountController> logger,
-        IConfiguration config)
+        ILogger<AccountController> logger)
     {
         _userManager = userManager;
         _db = db;
         _stripe = stripe;
         _tracker = tracker;
         _logger = logger;
-        _config = config;
     }
 
     [HttpGet]
@@ -158,7 +155,7 @@ public class AccountController : Controller
 
         try
         {
-            var baseUrl = PublicUrl.BaseUrl(Request, _config);
+            var baseUrl = PublicUrl.BaseUrl(Request);
             var successUrl = $"{baseUrl}/Account/PaymentSuccess?session_id={{CHECKOUT_SESSION_ID}}";
             var cancelUrl = $"{baseUrl}/Account/PaymentCancelled?plan={plan.Key}&cycle={cycle}";
 
