@@ -29,23 +29,39 @@ jobs:
 
       - name: Check deployment configuration
         shell: pwsh
+        env:
+          WN: ${{ secrets.WEBSITE_NAME }}
+          SCN: ${{ secrets.SERVER_COMPUTER_NAME }}
+          SU: ${{ secrets.SERVER_USERNAME }}
+          SP: ${{ secrets.SERVER_PASSWORD }}
         run: |
-          if ([string]::IsNullOrWhiteSpace("${{ secrets.WEBSITE_NAME }}")) {
+          Write-Host "WEBSITE_NAME length:         $($env:WN.Length)"
+          Write-Host "SERVER_COMPUTER_NAME length: $($env:SCN.Length)"
+          Write-Host "SERVER_USERNAME length:      $($env:SU.Length)"
+          Write-Host "SERVER_PASSWORD length:      $($env:SP.Length)"
+
+          if ([string]::IsNullOrWhiteSpace($env:WN)) {
             Write-Error "WEBSITE_NAME is EMPTY"
           } else {
             Write-Host "WEBSITE_NAME is configured"
           }
 
-          if ([string]::IsNullOrWhiteSpace("${{ secrets.SERVER_COMPUTER_NAME }}")) {
+          if ([string]::IsNullOrWhiteSpace($env:SCN)) {
             Write-Error "SERVER_COMPUTER_NAME is EMPTY"
           } else {
             Write-Host "SERVER_COMPUTER_NAME is configured"
           }
 
-          if ([string]::IsNullOrWhiteSpace("${{ secrets.SERVER_USERNAME }}")) {
+          if ([string]::IsNullOrWhiteSpace($env:SU)) {
             Write-Error "SERVER_USERNAME is EMPTY"
           } else {
             Write-Host "SERVER_USERNAME is configured"
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:SP)) {
+            Write-Error "SERVER_PASSWORD is EMPTY"
+          } else {
+            Write-Host "SERVER_PASSWORD is configured"
           }
 
       - name: Deploy to MonsterASP
@@ -55,3 +71,4 @@ jobs:
           server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
           server-username: ${{ secrets.SERVER_USERNAME }}
           server-password: ${{ secrets.SERVER_PASSWORD }}
+          target-delete: true
