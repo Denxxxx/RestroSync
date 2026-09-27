@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using RestroSync.Data;
 
 namespace RestroSync.Services;
 
@@ -72,4 +73,37 @@ public static class ContactPolicy
     /// <summary>Null when the phone is acceptable — a blank phone is always fine (it is optional).</summary>
     public static string? PhoneProblem(string? value) =>
         string.IsNullOrWhiteSpace(value) || IsValidPhone(value) ? null : PhoneMessage;
+
+    /// <summary>
+    /// The CRM identity key: every digit of a phone number, or null when there is not exactly
+    /// <see cref="PhoneDigits"/> of them. "0917-123 4567" and "09171234567" become the same customer.
+    /// </summary>
+    public static string? NormalizePhone(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var digits = new string(value.Where(char.IsDigit).ToArray());
+        return digits.Length == PhoneDigits ? digits : null;
+    }
+
+    /// <summary>
+    /// Splits a typed name into first + last (used when a customer is created from a booking or a
+    /// till entry that carries one free-text name). "Maria Dela Cruz" → ("Maria", "Dela Cruz").
+    /// </summary>
+    public static (string First, string? Last) SplitName(string? name)
+    {
+        var cleaned = InputSanitizer.SanitizeText(name ?? string.Empty, 150);
+        if (cleaned.Length == 0)
+        {
+            return (string.Empty, null);
+        }
+
+        var space = cleaned.IndexOf(' ');
+        return space < 0
+            ? (cleaned, null)
+            : (cleaned[..space], cleaned[(space + 1)..]);
+    }
 }

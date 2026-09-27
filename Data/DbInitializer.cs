@@ -216,6 +216,215 @@ public static class DbInitializer
 
         // Business data for branch 1 (categories are global/shared).
         await SeedBusinessDataAsync(db, branch1.RestaurantId, cashier.Id, manager.Id);
+
+        // The organisation's customer book (CRM). Runs on its own guard so it also fills in a
+        // database whose business seed is already in place.
+        await SeedCustomersAsync(db, org.OrgId, new[] { branch1, branch2 });
+    }
+
+    /// <summary>
+    /// Demo CRM detail for the seeded guests — tags, notes, marketing consent, birthdays and a
+    /// cancelled relationship. Days are offsets from "now" so the lapsed/new segments stay
+    /// meaningful however long after seeding the app is started.
+    /// </summary>
+    private static readonly (string First, string Last, string? Email, string? Tags, string? Notes,
+        bool OptIn, int BirthdayIn, int FirstSeenIn, int LastSeenIn, string Status)[] CustomerSeeds =
+    {
+        ("Alex", "Reyes", "alex.reyes@example.com", "regular",
+            "Books the big table for family dinners — call a day ahead.", true, -14_600, -210, -3, "Active"),
+        ("Maria", "Santos", "maria.santos@example.com", "vip, regular",
+            "Party of 6 every payday. Give her the corner table.", true, -14_900, -400, -1, "Active"),
+        ("Jose", "Rizal", "jose.rizal@example.com", "regular",
+            "Quiet table please. Always orders the Bulalo.", true, -15_200, -180, -7, "Active"),
+        ("Andres", "Bonifacio", null, null,
+            "Asks for the senior discount.", false, -21_000, -300, -21, "Active"),
+        ("Gabriela", "Silang", null, "no-show risk",
+            "No-showed once — confirm the booking by text the day before.", false, -13_100, -120, -14, "Active"),
+        ("Juan", "Cruz", null, null, null, false, -16_400, -90, -5, "Active"),
+        ("Aling", "Nena", "nena@example.com", "regular",
+            "Runs the sari-sari store next door — lunch set every day.", true, -18_300, -500, -2, "Active"),
+        ("Ramon", "Cruz", "ramon.cruz@example.com", "vip",
+            "Take-away every Friday. Likes extra rice.", true, -15_700, -260, -4, "Active"),
+        ("Liza", "Mercado", "liza.mercado@example.com", "delivery",
+            "Delivers to 12 Mabini St — call when the rider is outside.", true, -14_100, -150, -6, "Active"),
+        ("Emilio", "Aguinaldo", null, null,
+            "Blocked after a chargeback — lift the block before taking another order.",
+            false, -20_500, -420, -45, "Blocked")
+    };
+
+    /// <summary>
+    /// The organisation's customer book (CRM). Bookings are linked by phone number and named till
+    /// orders by name; the seeded guests then receive realistic tags, notes and consent, and one
+    /// blocked customer exists so the block flow is visible on a fresh database.
+    ///
+    /// Idempotent: a customer is only created when they are not on file, and existing rows are only
+    /// completed where a value is still blank — the team's edits are never overwritten and links are
+    /// only filled in where they are still empty.
+    /// </summary>
+    private static async Task SeedCustomersAsync(AppDbContext db, int orgId, IReadOnlyList<Restaurant> branches)
+    {
+        var now = DateTime.UtcNow;
+        var branchIds = branches.Select(b => b.RestaurantId).ToList();
+        var mainBranchId = branchIds.Count > 0 ? branchIds[0] : (int?)null;
+
+        // 1. Guests who booked — the mobile number is the identity key.
+        foreach (var booking in await db.Reservations.Where(r => branchIds.Contains(r.RestaurantId)).ToListAsync())
+        {
+            var phone = ContactPolicy.NormalizePhone(booking.GuestPhone);
+            if (phone is null)
+            {
+                continue;
+            }
+
+            var customer = await EnsureCustomerAsync(db, orgId, booking.GuestName, phone, booking.RestaurantId);
+            booking.CustomerId ??= customer.CustomerId;
+        }
+
+        // 2. Named till orders — linked by name, because a walk-in leaves no number behind.
+        foreach (var order in await db.Orders
+            .Where(o => o.CustomerName != null && o.CustomerName != "").ToListAsync())
+        {
+            var customer = await EnsureCustomerAsync(db, orgId, order.CustomerName!, null, order.RestaurantId);
+            order.CustomerId ??= customer.CustomerId;
+        }
+
+        // 3. CRM detail for the seeded guests (plus the blocked one).
+        foreach (var seed in CustomerSeeds)
+        {
+            var customer = await db.Customers.FirstOrDefaultAsync(c => c.OrgId == orgId
+                && c.FirstName == seed.First && c.LastName == seed.Last);
+
+            if (customer is null)
+            {
+                var email = seed.Email is not null
+                    && !await db.Customers.AnyAsync(c => c.OrgId == orgId && c.Email == seed.Email)
+                    ? seed.Email
+                    : null;
+
+                customer = new Customer
+                {
+                    OrgId = orgId,
+                    FirstName = seed.First,
+                    LastName = seed.Last,
+                    Email = email,
+                    Tags = seed.Tags,
+                    Notes = seed.Notes,
+                    MarketingOptIn = seed.OptIn,
+                    Birthday = now.AddDays(seed.BirthdayIn).Date,
+                    HomeRestaurantId = mainBranchId,
+                    Status = seed.Status,
+                    FirstSeenAt = now.AddDays(seed.FirstSeenIn),
+                    LastSeenAt = now.AddDays(seed.LastSeenIn),
+                    CreatedAt = now.AddDays(seed.FirstSeenIn)
+                };
+                db.Customers.Add(customer);
+                continue;
+            }
+
+            // Existing record: complete the blanks, never overwrite.
+            if (customer.Email is null && seed.Email is not null
+                && !await db.Customers.AnyAsync(c => c.OrgId == orgId && c.Email == seed.Email))
+            {
+                customer.Email = seed.Email;
+            }
+
+            customer.Tags ??= seed.Tags;
+            customer.Notes ??= seed.Notes;
+            customer.Birthday ??= now.AddDays(seed.BirthdayIn).Date;
+            customer.HomeRestaurantId ??= mainBranchId;
+            customer.MarketingOptIn |= seed.OptIn;
+        }
+
+        await db.SaveChangesAsync();
+
+        // 4. Truthful "first seen / last seen" taken from the rows that actually point at each customer.
+        var spans = await CustomerSpansAsync(db);
+        foreach (var customer in await db.Customers.Where(c => c.OrgId == orgId).ToListAsync())
+        {
+            if (!spans.TryGetValue(customer.CustomerId, out var span))
+            {
+                continue;
+            }
+
+            if (customer.FirstSeenAt is null || customer.FirstSeenAt > span.First)
+            {
+                customer.FirstSeenAt = span.First;
+            }
+
+            if (customer.LastSeenAt is null || customer.LastSeenAt < span.Last)
+            {
+                customer.LastSeenAt = span.Last;
+            }
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Finds the customer that owns <paramref name="phone"/> (or, for a numberless walk-in, the
+    /// matching name) and creates the record when neither exists yet.
+    /// </summary>
+    private static async Task<Customer> EnsureCustomerAsync(AppDbContext db, int orgId, string name,
+        string? phone, int? branchId)
+    {
+        var (first, last) = ContactPolicy.SplitName(name);
+
+        var customer = phone is null
+            ? null
+            : await db.Customers.FirstOrDefaultAsync(c => c.OrgId == orgId && c.Phone == phone);
+
+        customer ??= await db.Customers.FirstOrDefaultAsync(c => c.OrgId == orgId
+            && c.FirstName == first && c.LastName == last);
+
+        if (customer is not null)
+        {
+            customer.HomeRestaurantId ??= branchId;
+            return customer;
+        }
+
+        var now = DateTime.UtcNow;
+        customer = new Customer
+        {
+            OrgId = orgId,
+            FirstName = first,
+            LastName = last,
+            Phone = phone,
+            HomeRestaurantId = branchId,
+            Status = "Active",
+            FirstSeenAt = now,
+            LastSeenAt = now,
+            CreatedAt = now
+        };
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync(); // id first — the caller links rows to it straight away
+
+        return customer;
+    }
+
+    /// <summary>The first and last activity (order placed or booking held) per customer.</summary>
+    private static async Task<Dictionary<int, (DateTime First, DateTime Last)>> CustomerSpansAsync(AppDbContext db)
+    {
+        var spans = new Dictionary<int, (DateTime First, DateTime Last)>();
+
+        foreach (var row in await db.Orders.Where(o => o.CustomerId != null)
+            .GroupBy(o => o.CustomerId!.Value)
+            .Select(g => new { Id = g.Key, First = g.Min(o => o.CreatedAt), Last = g.Max(o => o.CreatedAt) })
+            .ToListAsync())
+        {
+            spans[row.Id] = (row.First, row.Last);
+        }
+
+        foreach (var row in await db.Reservations.Where(r => r.CustomerId != null)
+            .GroupBy(r => r.CustomerId!.Value)
+            .Select(g => new { Id = g.Key, First = g.Min(r => r.StartAt), Last = g.Max(r => r.StartAt) })
+            .ToListAsync())
+        {
+            spans[row.Id] = spans.TryGetValue(row.Id, out var span)
+                ? (row.First < span.First ? row.First : span.First, row.Last > span.Last ? row.Last : span.Last)
+                : (row.First, row.Last);
+        }
+
+        return spans;
     }
 
     /// <summary>

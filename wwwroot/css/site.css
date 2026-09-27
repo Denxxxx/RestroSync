@@ -878,6 +878,9 @@
   .w-12 {
     width: calc(var(--spacing) * 12);
   }
+  .w-14 {
+    width: calc(var(--spacing) * 14);
+  }
   .w-16 {
     width: calc(var(--spacing) * 16);
   }
@@ -1884,6 +1887,9 @@
   .whitespace-nowrap {
     white-space: nowrap;
   }
+  .whitespace-pre-line {
+    white-space: pre-line;
+  }
   .text-amber-600 {
     color: var(--color-amber-600);
   }
@@ -2342,6 +2348,9 @@
   .focus\:ring-emerald-400:focus {
     --tw-ring-color: var(--color-emerald-400);
   }
+  .focus\:ring-emerald-500:focus {
+    --tw-ring-color: var(--color-emerald-500);
+  }
   .focus\:ring-indigo-200:focus {
     --tw-ring-color: var(--color-indigo-200);
   }
@@ -2451,6 +2460,10 @@
     }
     .sm\:py-28 {
       padding-block: calc(var(--spacing) * 28);
+    }
+    .sm\:text-2xl {
+      font-size: var(--text-2xl);
+      line-height: var(--tw-leading, var(--text-2xl--line-height));
     }
     .sm\:text-3xl {
       font-size: var(--text-3xl);

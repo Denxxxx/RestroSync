@@ -31,12 +31,15 @@ public class OrdersController : Controller
     private readonly AppDbContext _db;
     private readonly TenantService _tenant;
     private readonly InventoryStockService _stock;
+    private readonly CustomerDirectory _customers;
 
-    public OrdersController(AppDbContext db, TenantService tenant, InventoryStockService stock)
+    public OrdersController(AppDbContext db, TenantService tenant, InventoryStockService stock,
+        CustomerDirectory customers)
     {
         _db = db;
         _tenant = tenant;
         _stock = stock;
+        _customers = customers;
     }
 
     // ---------------------------------------------------------------- list
@@ -124,7 +127,7 @@ public class OrdersController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(string? orderType, int? tableId, int? reservationId,
-        string? customerName, string? notes, decimal discount, string? itemsJson)
+        string? customerName, string? customerPhone, string? notes, decimal discount, string? itemsJson)
     {
         var userId = _tenant.CurrentUserId;
         if (userId is null) { return Challenge(); }
@@ -145,6 +148,13 @@ public class OrdersController : Controller
         if (ContactPolicy.NameProblem(customerName, required: false) is string nameProblem)
         {
             TempData["ErrorMessage"] = nameProblem;
+            return RedirectToAction(nameof(Create), new { orderType = isTakeaway ? Takeaway : DineIn, reservationId });
+        }
+
+        // The optional phone number is what links the sale to a CRM customer.
+        if (ContactPolicy.PhoneProblem(customerPhone) is string phoneProblem)
+        {
+            TempData["ErrorMessage"] = phoneProblem;
             return RedirectToAction(nameof(Create), new { orderType = isTakeaway ? Takeaway : DineIn, reservationId });
         }
 
@@ -202,6 +212,18 @@ public class OrdersController : Controller
             }
         }
 
+        // CRM: recognise the guest so this sale lands on their history. The phone number is the key
+        // (uniqueness is per organisation); when the cashier typed none we inherit the customer the
+        // booking already belongs to, so seating a known guest still links the bill to them.
+        var customer = await _customers.FindOrCreateAsync(restaurant.OrgId, customerName, customerPhone, restaurantId: rid)
+                       ?? await _customers.ForReservationAsync(restaurant.OrgId, reservation?.ReservationId);
+
+        if (customer is { Status: not "Active" })
+        {
+            TempData["ErrorMessage"] = $"{customer.FullName} is blocked in the customer book — lift the block before billing them.";
+            return RedirectToAction(nameof(Create), new { orderType = isTakeaway ? Takeaway : DineIn, reservationId });
+        }
+
         // Dine-in orders need a real, free table; take-away orders never hold one.
         RestaurantTable? table = null;
         if (!isTakeaway)
@@ -256,7 +278,10 @@ public class OrdersController : Controller
             Discount = Math.Round(discount, 2),
             Tax = tax,
             Total = Math.Round(subtotal - discount + tax, 2),
-            CustomerName = Clean(customerName, 100),
+            CustomerId = customer?.CustomerId,
+            // The typed name wins on the receipt; a blank one falls back to the CRM name so a known
+            // guest never prints as anonymous.
+            CustomerName = Clean(customerName, 100) ?? customer?.FullName,
             Notes = Clean(notes, 500),
             CreatedAt = DateTime.UtcNow
         };

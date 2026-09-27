@@ -96,3 +96,20 @@ jobs:
       #     dotnet tool install dotnet-ef --version 9.0.19   # must match EntityFrameworkCore.Design
       #     dotnet tool run dotnet-ef database update --project ./RestroSync.csproj
       # ---------------------------------------------------------------------------------------------
+      #
+      # HOW TO SHIP A DATABASE CHANGE (the only steps needed — the workflow itself does not change):
+      #   1. edit the model / AppDbContext in development
+      #   2. & ".\.dotnet\tools\dotnet-ef.exe" migrations add <Name>      # after a `dotnet build`
+      #   3. git add Migrations/  &&  git commit  &&  git push
+      #   4. the deploy starts the app, which applies the new migration(s) to MonsterASP and logs
+      #      "Applied N pending database migration(s): <Name>" — check the site's log to confirm.
+      #
+      # IMPORTANT: only MIGRATIONS travel to production. Rows you insert or edit by hand in the
+      # development database (MySQL Workbench, the mysql CLI, a manual UPDATE) are NOT migrations
+      # and will never appear on MonsterASP. Data that must exist everywhere belongs in
+      # DbInitializer (which runs at startup, is idempotent, and fills blanks only).
+      #
+      # CAUTION: if a migration fails to apply, startup throws and IIS answers HTTP 500.30 — the
+      # deploy will look "successful" while the site is down. Read the log line above the error to
+      # find the failing migration.
+      # ---------------------------------------------------------------------------------------------

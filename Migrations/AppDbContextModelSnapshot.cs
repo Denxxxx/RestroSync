@@ -127,6 +127,83 @@ namespace RestroSync.Migrations
                     b.ToTable("categories", (string)null);
                 });
 
+            modelBuilder.Entity("RestroSync.Models.Customer", b =>
+                {
+                    b.Property<int>("CustomerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("CustomerId"));
+
+                    b.Property<DateTime?>("Birthday")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("FirstSeenAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("HomeRestaurantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LastName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("MarketingOptIn")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("OrgId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Tags")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("CustomerId");
+
+                    b.HasIndex("HomeRestaurantId");
+
+                    b.HasIndex("OrgId", "Email")
+                        .IsUnique();
+
+                    b.HasIndex("OrgId", "LastSeenAt");
+
+                    b.HasIndex("OrgId", "Phone")
+                        .IsUnique();
+
+                    b.ToTable("customers", (string)null);
+                });
+
             modelBuilder.Entity("RestroSync.Models.Inventory", b =>
                 {
                     b.Property<int>("InventoryId")
@@ -502,6 +579,9 @@ namespace RestroSync.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
                     b.Property<string>("CustomerName")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -568,6 +648,8 @@ namespace RestroSync.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("OrderId");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("OrderNumber");
 
@@ -1213,6 +1295,9 @@ namespace RestroSync.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("EndAt")
                         .HasColumnType("datetime(6)");
 
@@ -1247,6 +1332,8 @@ namespace RestroSync.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("ReservationId");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("RestaurantId");
 
@@ -1602,6 +1689,24 @@ namespace RestroSync.Migrations
                     b.ToTable("suppliers", (string)null);
                 });
 
+            modelBuilder.Entity("RestroSync.Models.Customer", b =>
+                {
+                    b.HasOne("RestroSync.Models.Restaurant", "HomeRestaurant")
+                        .WithMany()
+                        .HasForeignKey("HomeRestaurantId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RestroSync.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("HomeRestaurant");
+
+                    b.Navigation("Organization");
+                });
+
             modelBuilder.Entity("RestroSync.Models.Inventory", b =>
                 {
                     b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
@@ -1752,6 +1857,11 @@ namespace RestroSync.Migrations
 
             modelBuilder.Entity("RestroSync.Models.Order", b =>
                 {
+                    b.HasOne("RestroSync.Models.Customer", "Customer")
+                        .WithMany("Orders")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("RestroSync.Models.Promotion", "Promotion")
                         .WithMany()
                         .HasForeignKey("PromotionId")
@@ -1778,6 +1888,8 @@ namespace RestroSync.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Promotion");
 
@@ -2086,6 +2198,11 @@ namespace RestroSync.Migrations
 
             modelBuilder.Entity("RestroSync.Models.Reservation", b =>
                 {
+                    b.HasOne("RestroSync.Models.Customer", "Customer")
+                        .WithMany("Reservations")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
                         .WithMany("Reservations")
                         .HasForeignKey("RestaurantId")
@@ -2097,6 +2214,8 @@ namespace RestroSync.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Restaurant");
 
@@ -2241,6 +2360,13 @@ namespace RestroSync.Migrations
             modelBuilder.Entity("RestroSync.Models.Category", b =>
                 {
                     b.Navigation("MenuItems");
+                });
+
+            modelBuilder.Entity("RestroSync.Models.Customer", b =>
+                {
+                    b.Navigation("Orders");
+
+                    b.Navigation("Reservations");
                 });
 
             modelBuilder.Entity("RestroSync.Models.Inventory", b =>

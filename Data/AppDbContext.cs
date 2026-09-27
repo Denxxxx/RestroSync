@@ -52,6 +52,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
     public DbSet<Promotion> Promotions => Set<Promotion>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
+    // ---- CRM (organisation-scoped, shared by every branch) ----
+    public DbSet<Customer> Customers => Set<Customer>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // ASP.NET Identity's EF store would otherwise map its role/claim/login/token tables
@@ -127,6 +130,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         b.Entity<Reservation>().ToTable("reservations");
         b.Entity<ReservationTable>().ToTable("reservation_tables");
         b.Entity<Order>().ToTable("orders");
+        b.Entity<Customer>().ToTable("customers");
         b.Entity<OrderItem>().ToTable("order_items");
         b.Entity<Promotion>().ToTable("promotions");
 
@@ -320,6 +324,27 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         {
             e.Property(x => x.UnitPrice).HasPrecision(18, 2);
             e.Property(x => x.Subtotal).HasPrecision(18, 2);
+        });
+
+        b.Entity<Customer>(e =>
+        {
+            e.Property(x => x.FirstName).HasMaxLength(100).IsRequired();
+            e.Property(x => x.LastName).HasMaxLength(100);
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.Birthday).HasColumnType("date");
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.Property(x => x.Tags).HasMaxLength(200);
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+
+            // Identity is per TENANT, never global — two organisations on this platform may
+            // legitimately serve the same person. MySQL allows repeated NULLs in a unique index,
+            // so any number of customers may have no phone / no email.
+            e.HasIndex(x => new { x.OrgId, x.Phone }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.Email }).IsUnique();
+
+            // The CRM list is always filtered by organisation and sorted by last visit.
+            e.HasIndex(x => new { x.OrgId, x.LastSeenAt });
         });
 
         b.Entity<Promotion>(e =>
@@ -565,6 +590,23 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         b.Entity<Order>()
             .HasOne(o => o.Promotion).WithMany()
             .HasForeignKey(o => o.PromotionId).OnDelete(DeleteBehavior.SetNull);
+
+        // ---- CRM: a customer belongs to the ORGANISATION (the tenant), not to a branch ----
+        b.Entity<Customer>()
+            .HasOne(c => c.Organization).WithMany()
+            .HasForeignKey(c => c.OrgId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Customer>()
+            .HasOne(c => c.HomeRestaurant).WithMany()
+            .HasForeignKey(c => c.HomeRestaurantId).OnDelete(DeleteBehavior.SetNull);
+
+        // Orders and bookings point at a customer. SetNull on purpose: retiring a customer must never
+        // delete the money — the sale keeps its free-text CustomerName and is simply unlinked.
+        b.Entity<Order>()
+            .HasOne(o => o.Customer).WithMany(c => c.Orders)
+            .HasForeignKey(o => o.CustomerId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<Reservation>()
+            .HasOne(r => r.Customer).WithMany(c => c.Reservations)
+            .HasForeignKey(r => r.CustomerId).OnDelete(DeleteBehavior.SetNull);
 
         // restaurants 1→N promotions; menu_items 1→N promotions (optional target)
         b.Entity<Promotion>()

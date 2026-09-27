@@ -29,6 +29,14 @@ public class Reservation
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// The CRM customer this booking belongs to (matched/created from <see cref="GuestPhone"/>).
+    /// Null when the guest gave no phone — the booking still works, it just has no CRM record.
+    /// </summary>
+    public int? CustomerId { get; set; }
+
+    public Customer? Customer { get; set; }
+
     public ApplicationUser User { get; set; } = null!;
 
     public Restaurant Restaurant { get; set; } = null!;

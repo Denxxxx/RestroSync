@@ -220,6 +220,28 @@ public class TenantService
     }
 
     /// <summary>
+    /// The ORGANISATION (tenant) the user is working in — the tenant boundary for anything shared
+    /// across branches (the CRM, org-wide reporting). Resolved from the active branch, so a manager
+    /// or owner always sees the org of the branch they are standing in. When there is no operable
+    /// branch it falls back to an organisation the user OWNS, so an owner is never locked out of
+    /// org-level pages by a deactivated branch.
+    /// </summary>
+    public async Task<int?> ResolveOrgIdAsync(int userId)
+    {
+        var restaurant = await ResolveRestaurantAsync(userId);
+        if (restaurant is not null)
+        {
+            return restaurant.OrgId;
+        }
+
+        return await _db.OrganizationMembers
+            .AsNoTracking()
+            .Where(m => m.UserId == userId && m.Role == AuthRoles.Owner)
+            .Select(m => (int?)m.OrgId)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>
     /// Explains why the user has no operable branch right now. Returns null when they DO
     /// have an active branch. Used by the Manager/Staff areas to show a friendly message
     /// instead of a blank page when the owner deactivates their branch.

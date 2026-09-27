@@ -83,7 +83,7 @@
                                 <option value="">Walk-in / no booking</option>
                                 @foreach (var r in Model.Reservations)
                                 {
-                                    <option value="@r.ReservationId" data-table="@(r.TableId?.ToString() ?? "")" selected="@(Model.ReservationId == r.ReservationId)">
+                                    <option value="@r.ReservationId" data-table="@(r.TableId?.ToString() ?? "")" data-phone="@(r.GuestPhone ?? "")" selected="@(Model.ReservationId == r.ReservationId)">
                                         @r.GuestName · @r.PartySize guest(s) · @r.WindowLabel · @r.TableLabel (@r.Status)
                                     </option>
                                 }
@@ -98,6 +98,14 @@
                         </div>
 
                         <div>
+                            <label for="customer-phone" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Customer phone <span class="font-normal text-slate-400">(optional)</span></label>
+                            <input type="text" id="customer-phone" name="customerPhone" maxlength="11" inputmode="numeric" autocomplete="tel"
+                                   placeholder="09XXXXXXXXX" data-phone-only
+                                   class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                            <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Fills the customer book automatically — and shows their history.</p>
+                        </div>
+
+                        <div class="sm:col-span-2">
                             <label for="notes" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Kitchen note <span class="font-normal text-slate-400">(optional)</span></label>
                             <input type="text" id="notes" name="notes" maxlength="500" placeholder="e.g. no onions"
                                    class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
@@ -292,6 +300,7 @@
             var itemsJson = document.getElementById('items-json');
             var tableSelect = document.getElementById('table-select');
             var reservationSelect = document.getElementById('reservation-select');
+            var customerPhone = document.getElementById('customer-phone');
             var linesHost = document.getElementById('cart-lines');
             var emptyState = document.getElementById('cart-empty');
             var template = document.getElementById('cart-row-template');
@@ -623,6 +632,12 @@
                         }
                     }
                     tableSelect.required = false;
+
+                    // Carry the booking's number into the customer field so the sale links to the
+                    // guest's CRM record even when the cashier types nothing else.
+                    if (customerPhone && !customerPhone.value) {
+                        customerPhone.value = option.getAttribute('data-phone') || '';
+                    }
                 });
             }
 

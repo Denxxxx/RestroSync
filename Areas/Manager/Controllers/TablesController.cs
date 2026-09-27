@@ -12,11 +12,13 @@ public class TablesController : Controller
 {
     private readonly AppDbContext _db;
     private readonly TenantService _tenant;
+    private readonly CustomerDirectory _customers;
 
-    public TablesController(AppDbContext db, TenantService tenant)
+    public TablesController(AppDbContext db, TenantService tenant, CustomerDirectory customers)
     {
         _db = db;
         _tenant = tenant;
+        _customers = customers;
     }
 
     public async Task<IActionResult> Index()
@@ -209,9 +211,19 @@ public class TablesController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        // CRM: the guest's phone number links this booking to their customer record (created on the
+        // spot when the number is new), so their history builds up across every branch.
+        var customer = await _customers.FindOrCreateAsync(restaurant.OrgId, guestName, guestPhone, restaurantId: restaurant.RestaurantId);
+        if (customer is { Status: not "Active" })
+        {
+            TempData["ErrorMessage"] = $"{customer.FullName} is blocked in the customer book — lift the block before taking a booking for them.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var reservation = new Models.Reservation
         {
             RestaurantId = restaurant.RestaurantId,
+            CustomerId = customer?.CustomerId,
             UserId = userId.Value,
             GuestName = guestName,
             GuestPhone = guestPhone,

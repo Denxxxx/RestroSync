@@ -56,6 +56,16 @@ public class Order
     /// <summary>The promotion the guest availed (null = no promotion, or a manual discount).</summary>
     public int? PromotionId { get; set; }
 
+    /// <summary>
+    /// The CRM customer this sale belongs to. Null for an anonymous walk-in — a customer row is only
+    /// created when the guest gives a phone number or an email. SetNull on delete, so a customer can
+    /// never take a sale with them. <see cref="CustomerName"/> stays as the free-text name printed on
+    /// the receipt (and as the label for walk-ins with no CRM record).
+    /// </summary>
+    public int? CustomerId { get; set; }
+
+    public Customer? Customer { get; set; }
+
     public ApplicationUser User { get; set; } = null!;
 
     public Reservation? Reservation { get; set; }

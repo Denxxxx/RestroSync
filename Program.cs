@@ -30,6 +30,9 @@ builder.Services.AddScoped<RestroSync.Services.GoodsReceiptPdfService>();
 // consumption with per-batch costing, wastage/adjustments and supplier returns.
 builder.Services.AddScoped<RestroSync.Services.InventoryStockService>();
 
+// CRM: the single place a customer is matched or created (organisation-scoped).
+builder.Services.AddScoped<RestroSync.Services.CustomerDirectory>();
+
 // Cloudinary (profile pictures). The upload is signed on the SERVER, so the API secret never
 // reaches the browser — the page only posts the chosen image.
 builder.Services.AddHttpClient<RestroSync.Services.CloudinaryService>();
@@ -150,10 +153,30 @@ builder.Services.ConfigureApplicationCookie(options =>
 var app = builder.Build();
 
 // Apply pending migrations and seed the default admin account.
+//
+// There is no `dotnet ef database update` step in the GitHub workflow on purpose: the MonsterASP
+// MySQL server is only reachable from the web host, so a runner cannot migrate it. Instead the
+// migrations travel INSIDE this build and are applied right here at startup, before the app serves
+// its first request — that is what makes a push to main update the production schema by itself.
+// The log line below is the deploy's proof that it happened.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
+
+    var pendingMigrations = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    await db.Database.MigrateAsync();
+
+    if (pendingMigrations.Count == 0)
+    {
+        app.Logger.LogInformation("Database schema is up to date — no pending migrations.");
+    }
+    else
+    {
+        app.Logger.LogInformation(
+            "Applied {Count} pending database migration(s): {Migrations}",
+            pendingMigrations.Count, string.Join(", ", pendingMigrations));
+    }
+
     await DbInitializer.InitializeAsync(
         scope.ServiceProvider,
         seedDemoTenant: app.Configuration.GetValue("Demo:SeedDemoTenant", false));

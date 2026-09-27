@@ -1,0 +1,298 @@
+@model RestroSync.Models.ViewModels.CustomerProfileViewModel
+@{
+    ViewData["Title"] = "Customer profile";
+    ViewData["ActiveMenu"] = "Customers";
+
+    var restaurant = Model.Restaurant;
+    var customer = Model.Customer;
+
+    var initials = string.Concat(
+        (customer.FirstName ?? "?").Trim().Take(1),
+        (customer.LastName ?? string.Empty).Trim().Take(1)).ToUpperInvariant();
+
+    var tags = (customer.Tags ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .ToList();
+
+    string OrderBadge(string status) => status switch
+    {
+        "Paid" or "Completed" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+        "Cancelled" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+        _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+    };
+
+    string BookingBadge(string status) => status switch
+    {
+        "Seated" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+        "Completed" => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+        "Cancelled" or "No-show" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+        _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+    };
+}
+
+@await Html.PartialAsync("_Toast")
+
+@if (!Model.HasRestaurant || restaurant is null)
+{
+    <div class="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No branch assigned to your account.</p>
+    </div>
+    return;
+}
+
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <a asp-area="Manager" asp-controller="Customers" asp-action="Index"
+       class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+        All customers
+    </a>
+</div>
+
+<!-- Profile header -->
+<div class="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <div class="flex flex-wrap items-start gap-4">
+        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">@initials</span>
+
+        <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">@customer.FullName</h1>
+                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @(customer.Status == "Active" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400" : "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400")">@customer.Status</span>
+                @if (customer.MarketingOptIn)
+                {
+                    <span class="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">Marketing opt-in</span>
+                }
+                @foreach (var tag in tags)
+                {
+                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700/60 dark:text-slate-300">@tag</span>
+                }
+            </div>
+
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                @(string.IsNullOrWhiteSpace(customer.Phone) ? "No phone number" : customer.Phone)
+                @if (!string.IsNullOrWhiteSpace(customer.Email))
+                {
+                    <span> · @customer.Email</span>
+                }
+                @if (customer.Birthday is DateTime birthday)
+                {
+                    <span> · Birthday @birthday.ToString("MMM d")</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.UsualBranch))
+                {
+                    <span> · Usually at @Model.UsualBranch</span>
+                }
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button"
+                    data-customer-edit
+                    data-customer-id="@customer.CustomerId"
+                    data-first-name="@customer.FirstName"
+                    data-last-name="@customer.LastName"
+                    data-phone="@customer.Phone"
+                    data-email="@customer.Email"
+                    data-birthday="@(customer.Birthday?.ToString("yyyy-MM-dd"))"
+                    data-branch="@customer.HomeRestaurantId"
+                    data-tags="@customer.Tags"
+                    data-notes="@customer.Notes"
+                    data-optin="@(customer.MarketingOptIn ? "1" : "0")"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487z" /></svg>
+                Edit
+            </button>
+            <form method="post" asp-area="Manager" asp-controller="Customers" asp-action="ToggleStatus" asp-route-id="@customer.CustomerId"
+                  data-confirm="@(customer.Status == "Active" ? $"Block {customer.FullName}? They keep their history and stay in the book — they are only flagged as blocked." : $"Activate {customer.FullName} again?")" data-confirm-ok="Confirm">
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium shadow-sm transition @(customer.Status == "Active" ? "border-rose-200 bg-white text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-500/10" : "border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-800 dark:text-emerald-400 dark:hover:bg-emerald-500/10")">
+                    @(customer.Status == "Active" ? "Block" : "Activate")
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Figures -->
+<div class="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Visits</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@Model.Visits</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Settled bills across all branches</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Bookings</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@Model.Bookings.Count</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Tables reserved for this guest</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Lifetime spend</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@($"₱{Model.Spend:N2}")</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Average ticket @($"₱{Model.AverageTicket:N2}")</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Last visit</p>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">@(Model.LastVisitAt is DateTime last ? last.ToLocalTime().ToString("MMM d") : "—")</p>
+        <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">
+            First seen @(Model.FirstVisitAt is DateTime first ? first.ToLocalTime().ToString("MMM d, yyyy") : "—")
+        </p>
+    </div>
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+
+    <!-- History -->
+    <div class="space-y-6 lg:col-span-2">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+             data-live-filter data-target="#customer-orders" data-live-pager-always="true">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Order history</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">Every bill opened for this guest, newest first</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table id="customer-orders" class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                            <th class="px-5 py-3 font-semibold">Order</th>
+                            <th class="px-5 py-3 font-semibold">Branch</th>
+                            <th class="px-5 py-3 font-semibold">When</th>
+                            <th class="px-5 py-3 font-semibold">Payment</th>
+                            <th class="px-5 py-3 font-semibold">Status</th>
+                            <th class="px-5 py-3 text-right font-semibold">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var order in Model.Orders)
+                        {
+                            <tr data-live-row data-search="@order.OrderNumber @order.Branch @order.Status @order.PaymentMethod" class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                <td class="px-5 py-3">
+                                    <a asp-area="Manager" asp-controller="Orders" asp-action="Index"
+                                       class="font-semibold text-slate-800 dark:text-slate-100">@order.OrderNumber</a>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">@order.OrderType</p>
+                                </td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@order.Branch</td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@order.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@(string.IsNullOrWhiteSpace(order.PaymentMethod) ? "—" : order.PaymentMethod)</td>
+                                <td class="px-5 py-3">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @OrderBadge(order.Status)">@order.Status</span>
+                                </td>
+                                <td class="px-5 py-3 text-right font-semibold text-slate-700 dark:text-slate-200">@($"₱{order.Total:N2}")</td>
+                            </tr>
+                        }
+                        <tr data-live-empty class="hidden">
+                            <td colspan="6" class="px-5 py-8 text-center text-sm text-slate-400">No orders match.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            @await Html.PartialAsync("_TablePager", 10)
+            @if (Model.Orders.Count == 0)
+            {
+                <div class="p-8 text-center">
+                    <p class="text-sm font-medium text-slate-400 dark:text-slate-500">This guest has no bills yet.</p>
+                </div>
+            }
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+             data-live-filter data-target="#customer-bookings" data-live-pager-always="true">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Booking history</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">Reservations made under this phone number</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table id="customer-bookings" class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                            <th class="px-5 py-3 font-semibold">When</th>
+                            <th class="px-5 py-3 font-semibold">Branch</th>
+                            <th class="px-5 py-3 font-semibold">Party</th>
+                            <th class="px-5 py-3 font-semibold">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @foreach (var booking in Model.Bookings)
+                        {
+                            <tr data-live-row data-search="@booking.Branch @booking.Status" class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@ReservationPolicy.Window(booking.StartAt, booking.EndAt)</td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@booking.Branch</td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@booking.PartySize</td>
+                                <td class="px-5 py-3">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @BookingBadge(booking.Status)">@booking.Status</span>
+                                </td>
+                            </tr>
+                        }
+                        <tr data-live-empty class="hidden">
+                            <td colspan="4" class="px-5 py-8 text-center text-sm text-slate-400">No bookings match.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            @await Html.PartialAsync("_TablePager", 10)
+            @if (Model.Bookings.Count == 0)
+            {
+                <div class="p-8 text-center">
+                    <p class="text-sm font-medium text-slate-400 dark:text-slate-500">This guest has no bookings yet.</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Right column -->
+    <div class="space-y-6">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Favourite dishes</h2>
+                <p class="text-xs text-slate-400 dark:text-slate-500">Most ordered items, across every branch</p>
+            </div>
+            <div class="p-5">
+                @if (Model.Favourites.Count == 0)
+                {
+                    <p class="text-sm text-slate-400 dark:text-slate-500">Nothing ordered yet.</p>
+                }
+                else
+                {
+                    <ul class="space-y-3">
+                        @foreach (var favourite in Model.Favourites)
+                        {
+                            <li class="flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">@favourite.Name</p>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">@favourite.Quantity ordered</p>
+                                </div>
+                                <span class="shrink-0 text-sm font-semibold text-slate-700 dark:text-slate-200">@($"₱{favourite.Spend:N2}")</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Branches visited</h2>
+            <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Where this guest has been served</p>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+                @if (Model.Branches.Count == 0)
+                {
+                    <span class="text-sm text-slate-400 dark:text-slate-500">No branch activity yet.</span>
+                }
+                else
+                {
+                    foreach (var branch in Model.Branches)
+                    {
+                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700/60 dark:text-slate-300">@branch</span>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Notes</h2>
+            <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Shown to staff who look this guest up</p>
+            <p class="mt-3 whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">
+                @(string.IsNullOrWhiteSpace(customer.Notes) ? "No notes yet — use Edit to add allergies, preferences or follow-ups." : customer.Notes)
+            </p>
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("_CustomerForm", Model.BranchesOptions)
