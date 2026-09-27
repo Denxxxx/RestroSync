@@ -192,6 +192,92 @@
             </div>
         </div>
     </div>
+
+    @if (Model.CanEditBranding)
+    {
+        var hasBrandLogo = !string.IsNullOrWhiteSpace(Model.BrandLogoUrl);
+        var defaultLogo = Url.Content("~/images/logo.png");
+        var currentLogo = hasBrandLogo ? Model.BrandLogoUrl : defaultLogo;
+
+        <!-- Sidebar branding (Owner / Manager only) -->
+        <div id="branding" class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+            <div class="border-b border-slate-100 p-5 dark:border-slate-800">
+                <h2 class="text-base font-semibold text-slate-900 dark:text-white">Logo &amp; name in the sidebar</h2>
+                <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                    @if (Model.BrandRestaurantId is not null)
+                    {
+                        <text>Branding for <span class="font-semibold text-slate-500 dark:text-slate-400">@Model.BrandRestaurantName</span> — the branch you are signed in to. Open another branch from Branches → Open workspace to brand that one.</text>
+                    }
+                    else
+                    {
+                        <text>Only an owner or a manager can change this.</text>
+                    }
+                </p>
+            </div>
+
+            @if (Model.BrandRestaurantId is null)
+            {
+                <p class="m-5 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                    @Model.BrandingProblem
+                </p>
+            }
+            else
+            {
+                <form method="post" asp-area="" asp-controller="Profile" asp-action="Branding" enctype="multipart/form-data"
+                      class="grid grid-cols-1 gap-6 p-5 sm:grid-cols-3" data-validate>
+                    <div class="sm:col-span-1">
+                        <p class="@labelClass">Logo</p>
+                        <div class="flex items-center gap-3">
+                            @* data-default-logo / data-current-logo let the page script put the right picture
+                               back when the remove box is ticked or unticked. *@
+                            <img id="brand-logo-preview" src="@currentLogo" alt="Sidebar logo"
+                                 data-default-logo="@defaultLogo" data-current-logo="@currentLogo"
+                                 class="h-16 w-16 shrink-0 rounded-xl border border-slate-200 bg-white p-1 object-contain dark:border-slate-700 dark:bg-slate-900" />
+                            <p class="min-w-0 text-xs text-slate-400 dark:text-slate-500">
+                                @(hasBrandLogo
+                                    ? "This is the logo your sidebar shows."
+                                    : "No logo uploaded — the default RestroSync logo is used.")
+                            </p>
+                        </div>
+                        <input id="brand-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"
+                               class="mt-3 block w-full cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300" />
+                        <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">PNG, JPG or WebP up to 5 MB. Leave empty to keep the current logo.</p>
+                        @if (hasBrandLogo)
+                        {
+                            <label class="mt-3 flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                                <input id="brand-logo-remove" type="checkbox" name="removeLogo" value="true"
+                                       class="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-200 dark:border-slate-600" />
+                                Remove this logo and use the default instead
+                            </label>
+                        }
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="brand-name" class="@labelClass">Restaurant name</label>
+                        <input id="brand-name" name="restaurantName" value="@Model.BrandRestaurantName" required maxlength="200"
+                               placeholder="e.g. Test Resto" class="@inputClass" />
+                        <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                            Shown next to the logo at the top of the sidebar, on every page of this branch. It cannot be left empty.
+                        </p>
+
+                        @if (Model.BrandingProblem is not null)
+                        {
+                            <p class="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                @Model.BrandingProblem
+                            </p>
+                        }
+
+                        <div class="mt-5 flex justify-end">
+                            <button type="submit"
+                                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                                Save branding
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            }
+        </div>
+    }
 </div>
 
 @* Live preview of a chosen photo. Plain inline script (NOT @section Scripts) on purpose: this page
@@ -245,6 +331,61 @@
         });
 
         // Leaving the page throws the preview away with it — a pagehide happens on submit too.
+        window.addEventListener('pagehide', dropPreview);
+    })();
+</script>
+
+@* Live preview of a branch logo, mirrored into the sidebar so the choice is visible where it lands.
+   Nothing is uploaded here — the server validates the file and uploads it to Cloudinary on submit. *@
+<script>
+    (function () {
+        var input = document.getElementById('brand-logo');
+        if (!input) return;
+
+        var preview = document.getElementById('brand-logo-preview');
+        var remove = document.getElementById('brand-logo-remove');
+        var previewUrl = null;
+
+        function dropPreview() {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = null;
+            }
+        }
+
+        function show(src) {
+            if (preview) preview.src = src;
+            Array.prototype.forEach.call(document.querySelectorAll('[data-brand-logo]'), function (img) {
+                img.src = src;
+            });
+        }
+
+        function attribute(name) {
+            return preview ? preview.getAttribute(name) : null;
+        }
+
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            dropPreview();
+
+            // A file that is not an image never becomes a preview; the server refuses it with a toast.
+            if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
+
+            previewUrl = URL.createObjectURL(file);
+            show(previewUrl);
+
+            // A chosen file wins over the remove box, which is the rule the controller applies too.
+            if (remove) remove.checked = false;
+        });
+
+        if (remove) {
+            remove.addEventListener('change', function () {
+                dropPreview();
+                input.value = '';
+                show(attribute(remove.checked ? 'data-default-logo' : 'data-current-logo'));
+            });
+        }
+
         window.addEventListener('pagehide', dropPreview);
     })();
 </script>

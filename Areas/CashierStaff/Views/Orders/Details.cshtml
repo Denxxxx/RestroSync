@@ -6,46 +6,16 @@
     var order = Model.Order;
     var restaurant = Model.Restaurant;
 
-    // ---- letterhead ----------------------------------------------------------------
-    var cashierName = (order.User?.FullName ?? order.User?.Email ?? "Staff").Trim();
-    var hostName = cashierName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Staff";
+    // The receipt's derived labels live in ReceiptSheet, which is also what renders the picture the
+    // printer gets — so this preview and the printed slip can never disagree.
+    var heading = ReceiptSheet.Heading(order);
+    var hostName = ReceiptSheet.Host(order);
+    var paymentLine = ReceiptSheet.PaymentLine(order);
+    var bars = ReceiptSheet.Barcode(order.OrderNumber);
+    var barcodeWidth = ReceiptSheet.BarcodeUnits(bars);
 
-    var station = order.Table?.TableNumber is string tableNumber
-        ? $"TAB {tableNumber.ToUpperInvariant()}"
-        : order.OrderType == "Takeaway" ? "TAKE-OUT" : order.OrderType.ToUpperInvariant();
-    var heading = order.CustomerName is { Length: > 0 } customer ? $"{station} ({customer})" : station;
-
-    // ---- payment line (like "AMEX ###########19883") --------------------------------
-    string paymentLine;
-    if (order.PaidAt is null)
-    {
-        paymentLine = "UNPAID";
-    }
-    else
-    {
-        var paidWith = (order.PaymentMethod ?? "PAID").ToUpperInvariant();
-        paymentLine = string.IsNullOrWhiteSpace(order.PaymentReference) ? paidWith : $"{paidWith} {order.PaymentReference}";
-    }
-
-    // ---- deterministic barcode built from the order number --------------------------
-    // No barcode library: each character contributes three bars so the pattern looks like
-    // a real 1D code, but modules stay >= ~0.9 mm so a 203 dpi thermal head renders them
-    // as separate bars instead of blurring into one solid block.
-    var barcodeSource = order.OrderNumber;
-    var bars = new List<(int Width, bool IsBar)>();
-    bars.Add((6, false)); // quiet zone
-    foreach (var character in barcodeSource)
-    {
-        var value = character;
-        bars.Add((2 + value % 3 * 2, true));
-        bars.Add((2 + value % 2 * 2, false));
-        bars.Add((2 + value / 3 % 3 * 2, true));
-        bars.Add((2, false));
-        bars.Add((2 + value % 2 * 2, true));
-        bars.Add((3, false));
-    }
-    bars.Add((6, false)); // quiet zone
-    var barcodeWidth = bars.Sum(b => b.Width);
+    // Printing goes through the server-rendered slip, never this page (see the banner below).
+    var sheetUrl = Url.Action("Print", "Orders", new { area = "CashierStaff", id = order.OrderId });
 
     var badge = order.Status switch
     {
@@ -57,10 +27,12 @@
 }
 
 <style>
-    /* 80 mm thermal roll: the receipt IS the printed page. */
+    /* This page is the working screen, not the printed artifact. Printing is routed to the
+       server-rendered slip (Orders/Print), so a figure edited here never reaches paper. The page
+       still has a sane paper size in case the browser's own Print menu is used anyway. */
     @@page {
-        size: 80mm auto;
-        margin: 4mm;
+        size: A4 portrait;
+        margin: 8mm;
     }
 
     @@media print {
@@ -90,7 +62,7 @@
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@restaurant.RestaurantName · Opened by @(order.User?.Email ?? "staff")</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="print-bill"
+        <button type="button" id="print-bill" data-print-url="@sheetUrl"
                 class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.32 0H6.34m11.32 0l.224-2.457M6.34 18l-.224-2.457M6.34 18h11.32M6.116 15.543A2.25 2.25 0 018.32 13.5h7.36a2.25 2.25 0 012.204 2.043M16.5 6.75V4.5a2.25 2.25 0 00-2.25-2.25h-4.5A2.25 2.25 0 007.5 4.5v2.25m9 0h-9" /></svg>
             Print receipt
@@ -103,7 +75,11 @@
     </div>
 </div>
 
-<p class="no-print mt-6 text-xs text-slate-400 dark:text-slate-500">Receipt preview — this is exactly what prints on an 80 mm roll.</p>
+<p class="no-print mt-6 text-xs text-slate-400 dark:text-slate-500">
+    Screen preview. Printing uses the system's own copy of this receipt — the slip is built on the
+    server from the saved bill and scaled to fill one whole sheet, so nothing changed on this page can
+    reach the paper. Print receipt opens that copy; Ctrl+P does the same.
+</p>
 
 <div class="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-3">
 
@@ -380,11 +356,24 @@
     <script>
         (function () {
             var printButton = document.getElementById('print-bill');
-            if (printButton) {
-                printButton.addEventListener('click', function () {
-                    window.print();
-                });
+            if (!printButton) { return; }
+
+            var sheetUrl = printButton.getAttribute('data-print-url');
+
+            function printReceipt() {
+                window.open(sheetUrl, '_blank', 'noopener');
             }
+
+            printButton.addEventListener('click', printReceipt);
+
+            // Printing this page itself would put the editable HTML on paper, so the keyboard
+            // shortcut is routed to the server-rendered slip as well.
+            document.addEventListener('keydown', function (event) {
+                if ((event.ctrlKey || event.metaKey) && (event.key === 'p' || event.key === 'P')) {
+                    event.preventDefault();
+                    printReceipt();
+                }
+            });
         })();
     </script>
 }

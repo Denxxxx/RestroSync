@@ -36,10 +36,7 @@
        aria-label="Sidebar navigation">
 
     <div class="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-5">
-        <a asp-area="Owner" asp-controller="Dashboard" asp-action="Index" class="flex items-center gap-3">
-            <img src="~/images/logo.png" alt="RestroSync" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
-            <span class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">RestroSync</span>
-        </a>
+        @await Html.PartialAsync("_SidebarBrand")
         <button id="sidebar-close" type="button"
                 class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300 lg:hidden"
                 aria-label="Close sidebar">

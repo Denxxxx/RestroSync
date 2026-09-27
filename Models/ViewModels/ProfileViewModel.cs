@@ -37,4 +37,22 @@ public class ProfileViewModel
 
     /// <summary>Set when uploading cannot work at all (e.g. Cloudinary keys missing) to explain why.</summary>
     public string? PictureUploadProblem { get; set; }
+
+    /// <summary>
+    /// Owner or Manager — the only roles allowed to change the branch's sidebar logo and name.
+    /// The section is not rendered at all for anyone else.
+    /// </summary>
+    public bool CanEditBranding { get; set; }
+
+    /// <summary>The branch whose brand this page edits (the account's current branch).</summary>
+    public int? BrandRestaurantId { get; set; }
+
+    /// <summary>The branch's name, which the sidebar shows instead of "RestroSync".</summary>
+    public string BrandRestaurantName { get; set; } = string.Empty;
+
+    /// <summary>Uploaded sidebar logo, or null while the branch uses the RestroSync default.</summary>
+    public string? BrandLogoUrl { get; set; }
+
+    /// <summary>Why the brand cannot be edited (no branch, or no Cloudinary keys) — null when it can.</summary>
+    public string? BrandingProblem { get; set; }
 }

@@ -31,7 +31,8 @@
             : string.Concat(parts[0][..1], parts[^1][..1]).ToUpperInvariant();
     }
 
-    // Manager/Owner can reach this area too, so the label says who is actually signed in.
+    // Owners (and anyone who also holds the Cashier role) can reach this area, so the label
+    // says who is actually signed in rather than assuming the till's owner role.
     var roleLabel = User.IsInRole("Owner") ? "Owner"
         : User.IsInRole("Manager") ? "Manager"
         : "Cashier";
@@ -42,10 +43,7 @@
        aria-label="Sidebar navigation">
 
     <div class="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-5">
-        <a asp-area="CashierStaff" asp-controller="Dashboard" asp-action="Index" class="flex items-center gap-3">
-            <img src="~/images/logo.png" alt="RestroSync" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
-            <span class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">RestroSync</span>
-        </a>
+        @await Html.PartialAsync("_SidebarBrand")
         <button id="sidebar-close" type="button"
                 class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300 lg:hidden"
                 aria-label="Close sidebar">

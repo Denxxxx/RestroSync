@@ -32,17 +32,6 @@
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">@restaurant.RestaurantName</h1>
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@DateTime.Today.ToString("dddd, MMMM d") · Signed in as @roleLabel</p>
     </div>
-    <div class="flex items-center gap-2">
-        <a asp-area="CashierStaff" asp-controller="Orders" asp-action="Index"
-           class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
-            Orders &amp; bills
-        </a>
-        <a asp-area="CashierStaff" asp-controller="Orders" asp-action="Create"
-           class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-            New order
-        </a>
-    </div>
 </div>
 
 <!-- Today at a glance -->

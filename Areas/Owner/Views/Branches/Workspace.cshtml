@@ -64,7 +64,7 @@
             </button>
         </div>
 
-        <form method="post" asp-area="Owner" asp-controller="Members" asp-action="Add" class="mt-5 space-y-4">
+        <form method="post" asp-area="Owner" asp-controller="Members" asp-action="Add" class="mt-5 space-y-4" data-validate>
             <input type="hidden" name="restaurantId" value="@restaurant?.RestaurantId" />
             <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
 
@@ -84,8 +84,9 @@
             <div>
                 <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Email address</label>
                 <input name="email" type="email" required placeholder="staff@yourcompany.com"
+                       data-email-check data-email-check-url="@Url.Action("CheckEmail", "Members", new { area = "Owner" })"
                        class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
-                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">They sign in with this email on the shared login page.</p>
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">They sign in with this email on the shared login page. It can only belong to one account.</p>
             </div>
 
             <div>
@@ -110,7 +111,8 @@
                     <label class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Confirm password</label>
                     <input name="confirmPassword" type="password" required minlength="8" data-password-confirm placeholder="Re-enter the password"
                            class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
-                    <p data-password-error class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400">Passwords don't match.</p>
+                    @* The shared validator prints the mismatch under the field, so there is no separate
+                       paragraph here (it used to show the same sentence twice). *@
                 </div>
             </div>
 
@@ -146,7 +148,7 @@
             </button>
         </div>
 
-        <form method="post" asp-area="Owner" asp-controller="Members" asp-action="Edit" id="edit-member-form" class="mt-5 space-y-4">
+        <form method="post" asp-area="Owner" asp-controller="Members" asp-action="Edit" id="edit-member-form" class="mt-5 space-y-4" data-validate>
             <input type="hidden" name="id" value="" />
             <input type="hidden" name="returnUrl" value="@returnUrl" />
 
@@ -175,8 +177,14 @@
                 <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Changing the role changes which pages this person can open.</p>
             </div>
 
-            <div class="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
-                The sign-in email can't be changed here — it identifies the account across every branch.
+            <div>
+                <label for="edit-member-email-input" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Email address</label>
+                <input id="edit-member-email-input" name="email" type="email" required maxlength="256"
+                       data-email-check data-email-check-url="@Url.Action("CheckEmail", "Members", new { area = "Owner" })"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                    This is the sign-in email. It has to be unique — an address that already signs in to another account is refused.
+                </p>
             </div>
 
             <div class="mt-2 flex items-center justify-end gap-3 pt-1">
@@ -228,6 +236,10 @@
             show(addModal);
             var first = addModal.querySelector('input[name="firstName"]');
             if (first) first.focus();
+
+            // The focus jump can blur a pristine field; open with a clean slate.
+            var form = addModal.querySelector('form');
+            if (form && form.rsFieldClear) form.rsFieldClear();
         }
 
         function openEditMember(btn) {
@@ -243,8 +255,18 @@
             var emailSlot = document.getElementById('edit-member-email');
             if (emailSlot) emailSlot.textContent = btn.getAttribute('data-email') || '';
 
+            // The availability check has to ignore this account, otherwise saving the member
+            // unchanged would look like their own address was a duplicate.
+            var emailField = editForm.querySelector('[name="email"]');
+            if (emailField) {
+                emailField.value = btn.getAttribute('data-email') || '';
+                emailField.setAttribute('data-email-check-exclude', btn.getAttribute('data-user-id') || '');
+                emailField.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
             show(editModal);
             editForm.querySelector('[name="firstName"]').focus();
+            if (editForm.rsFieldClear) editForm.rsFieldClear();
         }
 
         document.addEventListener('click', function (e) {
@@ -469,6 +491,7 @@
                                             data-last-name="@m.User.LastName"
                                             data-role="@m.Role"
                                             data-email="@m.User.Email"
+                                            data-user-id="@m.UserId"
                                             data-tooltip="Edit member"
                                             aria-label="Edit @m.User.FullName"
                                             class="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200">

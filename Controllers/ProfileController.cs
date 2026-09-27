@@ -11,7 +11,8 @@ namespace RestroSync.Controllers;
 
 /// <summary>
 /// The signed-in user's own profile: basic account information, an optional profile picture
-/// (uploaded to Cloudinary with a server-side signature) and a password change.
+/// (uploaded to Cloudinary with a server-side signature), a password change, and — for owners and
+/// managers — the branch's sidebar brand (logo + name).
 ///
 /// Reachable by EVERY role, and it renders inside the layout of the area the account works in so
 /// the sidebar stays put. The password rule is role-based: staff accounts (Cashier / Kitchen /
@@ -59,7 +60,10 @@ public class ProfileController : Controller
             return Challenge();
         }
 
-        return View(await BuildViewModelAsync(user));
+        var model = await BuildViewModelAsync(user);
+        await ApplyBrandingAsync(model, user.Id);
+
+        return View(model);
     }
 
     /// <summary>Replaces the profile picture with an uploaded image.</summary>
@@ -243,6 +247,114 @@ public class ProfileController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>
+    /// Saves the branch's sidebar brand: the name shown next to the logo, and the logo itself.
+    ///
+    /// Owner and Manager only. A new logo REPLACES the branch's current one (the asset it replaced is
+    /// deleted from Cloudinary, so storage never accumulates orphans), removing it hands the sidebar
+    /// back to the RestroSync default, and an empty name is refused — the brand block must never
+    /// render blank.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Branding(string? restaurantName, IFormFile? logo, bool removeLogo = false)
+    {
+        if (!CanEditBranding())
+        {
+            TempData["ErrorMessage"] = "Only an owner or manager can change the sidebar logo and name.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var userId = _tenant.CurrentUserId;
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var current = await _tenant.ResolveRestaurantAsync(userId.Value);
+        if (current is null)
+        {
+            TempData["ErrorMessage"] = "No branch is assigned to your account yet, so there is no brand to edit.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var name = (restaurantName ?? string.Empty).Trim();
+        if (name.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Enter the restaurant name — the sidebar cannot show an empty name.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var branch = await _db.Restaurants.FirstOrDefaultAsync(r => r.RestaurantId == current.RestaurantId);
+        if (branch is null)
+        {
+            TempData["ErrorMessage"] = "That branch no longer exists.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        branch.RestaurantName = InputSanitizer.SanitizeText(name, 200);
+        branch.UpdatedAt = DateTime.UtcNow;
+
+        if (removeLogo && logo is not { Length: > 0 })
+        {
+            await DeleteCloudinaryAssetAsync(branch.LogoPublicId);
+            branch.LogoUrl = null;
+            branch.LogoPublicId = null;
+            await _db.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"\"{branch.RestaurantName}\" is back to the default RestroSync logo.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (logo is { Length: > 0 })
+        {
+            if (logo.Length > MaxPictureBytes)
+            {
+                TempData["ErrorMessage"] = "That logo is larger than 5 MB. Please pick a smaller image.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (logo.ContentType is null || !logo.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ErrorMessage"] = "Only image files (PNG, JPG or WebP) can be used as a logo.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (!_cloudinary.IsConfigured)
+            {
+                TempData["ErrorMessage"] = "Logo uploads are not configured yet — ask the platform admin to add the Cloudinary keys.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            CloudinaryUpload upload;
+            try
+            {
+                await using var stream = logo.OpenReadStream();
+                upload = await _cloudinary.UploadRestaurantLogoAsync(
+                    stream, logo.FileName, logo.ContentType, branch.RestaurantId, HttpContext.RequestAborted);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Restaurant logo upload failed for branch {RestaurantId}", branch.RestaurantId);
+                TempData["ErrorMessage"] = "The logo could not be uploaded. Please try again.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Replace: dispose of the asset the branch was using only after the new upload succeeded.
+            await DeleteCloudinaryAssetAsync(branch.LogoPublicId);
+            branch.LogoUrl = upload.SecureUrl;
+            branch.LogoPublicId = upload.PublicId;
+            await _db.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"New logo and name saved for \"{branch.RestaurantName}\".";
+            return RedirectToAction(nameof(Index));
+        }
+
+        await _db.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"Name saved — \"{branch.RestaurantName}\" is what the sidebar shows now.";
+        return RedirectToAction(nameof(Index));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private async Task<ProfileViewModel> BuildViewModelAsync(ApplicationUser user)
@@ -269,6 +381,38 @@ public class ProfileController : Controller
                 ? null
                 : "Picture uploads need the Cloudinary keys in appsettings.json before a photo can be saved."
         };
+    }
+
+    /// <summary>Owner or Manager — the roles that may change the branch's sidebar brand.</summary>
+    private bool CanEditBranding() => User.IsInRole("Owner") || User.IsInRole("Manager");
+
+    /// <summary>
+    /// Fills the branding section of the page: which branch's brand it shows (the account's current
+    /// branch) and anything that would stop a save from working.
+    /// </summary>
+    private async Task ApplyBrandingAsync(ProfileViewModel model, int userId)
+    {
+        model.CanEditBranding = CanEditBranding();
+        if (!model.CanEditBranding)
+        {
+            return;
+        }
+
+        var branch = await _tenant.ResolveRestaurantAsync(userId);
+        if (branch is null)
+        {
+            model.BrandingProblem = "Your account is not assigned to a branch yet, so there is no brand to edit. Ask the account owner to add you to one.";
+            return;
+        }
+
+        model.BrandRestaurantId = branch.RestaurantId;
+        model.BrandRestaurantName = branch.RestaurantName;
+        model.BrandLogoUrl = branch.LogoUrl;
+
+        if (!_cloudinary.IsConfigured)
+        {
+            model.BrandingProblem = "Logo uploads need the Cloudinary keys in appsettings.json — the name can still be saved.";
+        }
     }
 
     /// <summary>

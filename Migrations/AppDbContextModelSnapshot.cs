@@ -703,6 +703,9 @@ namespace RestroSync.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("OrderItemId"));
 
+                    b.Property<DateTime?>("KitchenReadyAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("MenuItemId")
                         .HasColumnType("int");
 
@@ -1503,6 +1506,14 @@ namespace RestroSync.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("LogoPublicId")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
 
                     b.Property<int>("OrgId")
                         .HasColumnType("int");

@@ -12,7 +12,7 @@ namespace RestroSync.Areas.Staff.Controllers;
 /// The cashier's reservations board: see who booked which table, take a new booking,
 /// approve/seat arriving guests, complete them or mark a no-show.
 /// </summary>
-[Authorize(Roles = "Cashier,Manager,Owner")]
+[Authorize(Roles = "Cashier,Owner")]
 [Area("CashierStaff")]
 public class ReservationsController : Controller
 {

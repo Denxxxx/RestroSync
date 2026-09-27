@@ -14,7 +14,7 @@ namespace RestroSync.Areas.KitchenStaff.Controllers;
 /// consumes its ingredients, belongs to the till (<c>CashierStaff/Orders/Pay</c>), so a kitchen
 /// ticket is never closed from this screen.
 /// </summary>
-[Authorize(Roles = "Kitchen Staff,Manager,Owner")]
+[Authorize(Roles = "Kitchen Staff,Owner")]
 [Area("KitchenStaff")]
 public class DashboardController : Controller
 {
@@ -59,8 +59,17 @@ public class DashboardController : Controller
             .ToListAsync();
 
         ViewData["TodayOrders"] = todayOrders;
-        ViewData["ActiveTickets"] = todayOrders.Where(o => o.Status is "Open" or "Preparing" or "Ready").ToList();
-        ViewData["ReadyCount"] = todayOrders.Count(o => o.Status == "Ready");
+
+        // A ticket is the kitchen's problem while it owes a line — which is not the same as its
+        // overall status: a bill the kitchen already finished goes back to Preparing the moment the
+        // cashier adds a dish, and until then it must stay on the board.
+        var active = todayOrders
+            .Where(o => o.Status is "Open" or "Preparing" or "Ready" || KitchenTickets.PendingCount(o) > 0 && o.Status == "Served")
+            .ToList();
+
+        ViewData["ActiveTickets"] = active;
+        ViewData["ReadyCount"] = active.Count(o => o.Status == "Ready" && KitchenTickets.PendingCount(o) == 0);
+        ViewData["NewItemCount"] = active.Sum(KitchenTickets.PendingCount);
 
         return View();
     }
@@ -87,7 +96,9 @@ public class DashboardController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var order = await _db.Orders.FirstOrDefaultAsync(o => o.OrderId == id && o.RestaurantId == restaurant.RestaurantId);
+        var order = await _db.Orders
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.OrderId == id && o.RestaurantId == restaurant.RestaurantId);
         if (order is null)
         {
             TempData["ErrorMessage"] = "Order not found.";
@@ -97,7 +108,9 @@ public class DashboardController : Controller
         var isKitchen = User.IsInRole("Kitchen Staff");
         var allowed = isKitchen
             && ((status == "Preparing" && order.Status == "Open")
-                || (status == "Ready" && order.Status == "Preparing"));
+                // "Ready" is also allowed when the ticket is already Ready/Served but gained lines
+                // after the kitchen finished it — that is the add-on flow, not a skip.
+                || (status == "Ready" && order.Status is "Preparing" or "Ready" or "Served"));
         if (!allowed)
         {
             TempData["ErrorMessage"] = "You don't have permission to perform that action.";
@@ -105,6 +118,11 @@ public class DashboardController : Controller
         }
 
         order.Status = status;
+        if (status == "Ready")
+        {
+            KitchenTickets.MarkReady(order.Items, DateTime.UtcNow);
+        }
+
         await _db.SaveChangesAsync();
 
         TempData["SuccessMessage"] = $"Order {order.OrderNumber} was marked {status}.";

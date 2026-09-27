@@ -41,10 +41,7 @@
        aria-label="Sidebar navigation">
 
     <div class="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-5">
-        <a asp-area="KitchenStaff" asp-controller="Dashboard" asp-action="Index" class="flex items-center gap-3">
-            <img src="~/images/logo.png" alt="RestroSync" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
-            <span class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">RestroSync</span>
-        </a>
+        @await Html.PartialAsync("_SidebarBrand")
         <button id="sidebar-close" type="button"
                 class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300 lg:hidden"
                 aria-label="Close sidebar">
@@ -64,6 +61,14 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
                         </svg>
                         Kitchen board
+                    </a>
+                </li>
+                <li>
+                    <a asp-area="KitchenStaff" asp-controller="History" asp-action="Index" class="@NavClass("History")">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="@IconClass("History")">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Order history
                     </a>
                 </li>
             </ul>

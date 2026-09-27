@@ -22,7 +22,8 @@ public sealed record CloudinaryUpload(string SecureUrl, string PublicId);
 ///
 /// Configure in appsettings.json:
 ///   "Cloudinary": { "CloudName": "…", "ApiKey": "…", "ApiSecret": "…",
-///                    "ProfileFolder": "restrosync/profiles", "MenuFolder": "restrosync/menu" }
+///                    "ProfileFolder": "restrosync/profiles", "MenuFolder": "restrosync/menu",
+///                    "LogoFolder": "restrosync/logos" }
 /// </summary>
 public sealed class CloudinaryService
 {
@@ -32,6 +33,12 @@ public sealed class CloudinaryService
     /// <summary>4:3 landscape crop for the dish cards on the till and the manager's menu list.</summary>
     private const string MenuTransformation = "c_fill,w_800,h_600,q_auto,f_auto";
 
+    /// <summary>
+    /// Fit, never crop: a logo is usually a wordmark, and cutting one in half to force a square is
+    /// worse than the empty space around it. The sidebar renders it inside a rounded box anyway.
+    /// </summary>
+    private const string LogoTransformation = "c_fit,w_400,h_400,q_auto,f_auto";
+
     private readonly HttpClient _http;
     private readonly ILogger<CloudinaryService> _logger;
     private readonly string _cloudName;
@@ -39,6 +46,7 @@ public sealed class CloudinaryService
     private readonly string _apiSecret;
     private readonly string _profileFolder;
     private readonly string _menuFolder;
+    private readonly string _logoFolder;
 
     public CloudinaryService(HttpClient http, IConfiguration configuration, ILogger<CloudinaryService> logger)
     {
@@ -49,6 +57,7 @@ public sealed class CloudinaryService
         _apiSecret = (configuration["Cloudinary:ApiSecret"] ?? string.Empty).Trim();
         _profileFolder = (configuration["Cloudinary:ProfileFolder"] ?? "restrosync/profiles").Trim();
         _menuFolder = (configuration["Cloudinary:MenuFolder"] ?? "restrosync/menu").Trim();
+        _logoFolder = (configuration["Cloudinary:LogoFolder"] ?? "restrosync/logos").Trim();
     }
 
     /// <summary>True when all three credentials are present; the page explains itself when false.</summary>
@@ -71,6 +80,14 @@ public sealed class CloudinaryService
     public async Task<CloudinaryUpload> UploadMenuImageAsync(
         Stream content, string fileName, string? contentType, int restaurantId, CancellationToken cancellationToken = default)
         => await UploadAsync(content, fileName, contentType, $"{_menuFolder}/{restaurantId}", MenuTransformation, cancellationToken);
+
+    /// <summary>
+    /// Uploads a branch's sidebar logo. Same signed server-side upload as the aliases above, but the
+    /// asset keeps its own shape (<c>c_fit</c>) so a wordmark is never cropped.
+    /// </summary>
+    public async Task<CloudinaryUpload> UploadRestaurantLogoAsync(
+        Stream content, string fileName, string? contentType, int restaurantId, CancellationToken cancellationToken = default)
+        => await UploadAsync(content, fileName, contentType, $"{_logoFolder}/{restaurantId}", LogoTransformation, cancellationToken);
 
     /// <summary>
     /// The shared upload path: signs the request (every field except file, api_key and signature must be

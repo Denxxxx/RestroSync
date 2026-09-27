@@ -14,7 +14,7 @@ namespace RestroSync.Areas.InventoryStaff.Controllers;
 /// The level shown here uses the same rule as everywhere else — on-hand is the sum of AVAILABLE,
 /// non-expired batches, so this panel and the stock page can never disagree.
 /// </summary>
-[Authorize(Roles = "Inventory Staff,Manager,Owner")]
+[Authorize(Roles = "Inventory Staff,Owner")]
 [Area("InventoryStaff")]
 public class DashboardController : Controller
 {

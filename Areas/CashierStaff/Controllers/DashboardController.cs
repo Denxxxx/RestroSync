@@ -14,7 +14,7 @@ namespace RestroSync.Areas.CashierStaff.Controllers;
 /// only Kitchen Staff move a ticket along (that lives in the KitchenStaff area); the cashier still
 /// needs to see what is cooking in order to answer the floor.
 /// </summary>
-[Authorize(Roles = "Cashier,Manager,Owner")]
+[Authorize(Roles = "Cashier,Owner")]
 [Area("CashierStaff")]
 public class DashboardController : Controller
 {

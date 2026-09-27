@@ -276,6 +276,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         {
             e.Property(x => x.RestaurantName).HasMaxLength(200).IsRequired();
             e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.LogoUrl).HasMaxLength(500);
+            e.Property(x => x.LogoPublicId).HasMaxLength(200);
             e.Property(x => x.Status).HasMaxLength(20).IsRequired();
         });
 

@@ -18,7 +18,7 @@ namespace RestroSync.Areas.InventoryStaff.Controllers;
 /// order, the receiving number, what arrived at what price, who received it, the supplier's own
 /// invoice reference and whether it has been paid.
 /// </summary>
-[Authorize(Roles = "Inventory Staff,Manager,Owner")]
+[Authorize(Roles = "Inventory Staff,Owner")]
 [Area("InventoryStaff")]
 public class ReceivingsController : Controller
 {

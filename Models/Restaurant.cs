@@ -14,6 +14,18 @@ public class Restaurant
 
     public string? Address { get; set; }
 
+    /// <summary>
+    /// The branch's own logo, shown in the sidebar instead of the RestroSync default. Null (or blank)
+    /// means the default is used — see <see cref="Services.Branding"/>.
+    /// </summary>
+    public string? LogoUrl { get; set; }
+
+    /// <summary>
+    /// Cloudinary public id of <see cref="LogoUrl"/>, kept so replacing or removing the logo can also
+    /// dispose of the asset it replaced instead of leaving orphans in storage.
+    /// </summary>
+    public string? LogoPublicId { get; set; }
+
     /// <summary>Active | Inactive (soft delete).</summary>
     public string Status { get; set; } = "Active";
 

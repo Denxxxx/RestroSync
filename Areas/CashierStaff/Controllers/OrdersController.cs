@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
@@ -17,7 +18,7 @@ namespace RestroSync.Areas.Staff.Controllers;
 /// Taking payment also COMPLETES the order — that is the step that consumes the
 /// recipe ingredients from inventory (FEFO), so a sale can never leave stock wrong.
 /// </summary>
-[Authorize(Roles = "Cashier,Manager,Owner")]
+[Authorize(Roles = "Cashier,Owner")]
 [Area("CashierStaff")]
 public class OrdersController : Controller
 {
@@ -308,6 +309,88 @@ public class OrdersController : Controller
         }
 
         var rid = restaurant.RestaurantId;
+        var bill = await BuildBillAsync(restaurant, id);
+        if (bill is null)
+        {
+            TempData["ErrorMessage"] = "That order was not found on this branch.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var order = bill.Order;
+
+        ViewData["Restaurant"] = restaurant;
+        ViewData["ActiveMenu"] = "Orders";
+
+        bill.Menu = await LoadMenuAsync(rid);
+        // Only a bill that can still change has anything to avail.
+        bill.EligiblePromotions = order.Status is "Paid" or "Completed" or "Cancelled"
+            ? new List<PromotionOption>()
+            : await BuildPromotionOptionsAsync(rid, order.Items);
+
+        return View(bill);
+    }
+
+    /// <summary>
+    /// The receipt as a picture of the server's own render.
+    ///
+    /// Deliberately an image and not a page: the bill screen is HTML, so a figure changed with
+    /// "Inspect element" could be printed. This endpoint answers with an SVG built from the saved
+    /// order, and the print sheet shows nothing but that image — the same approach as the goods
+    /// receipt. No-store so a stale copy can never be handed back.
+    /// </summary>
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ReceiptImage(int id)
+    {
+        var userId = _tenant.CurrentUserId;
+        if (userId is null) { return Challenge(); }
+
+        var restaurant = await _tenant.ResolveRestaurantAsync(userId.Value);
+        if (restaurant is null) { return NotFound(); }
+
+        var bill = await BuildBillAsync(restaurant, id);
+        if (bill is null) { return NotFound(); }
+
+        var svg = ReceiptSheet.BuildSvg(bill);
+        // charset=utf-8 is explicit on purpose: the slip carries ₱ and guests' names, and an image
+        // response with no charset leaves the decoder guessing.
+        return File(Encoding.UTF8.GetBytes(svg), "image/svg+xml; charset=utf-8");
+    }
+
+    /// <summary>
+    /// The printing surface: the server-rendered picture of the receipt, scaled to fill one whole
+    /// sheet of paper, sent straight to the printer. It carries no editable copy of the bill.
+    /// </summary>
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Print(int id)
+    {
+        var userId = _tenant.CurrentUserId;
+        if (userId is null) { return Challenge(); }
+
+        var restaurant = await _tenant.ResolveRestaurantAsync(userId.Value);
+        if (restaurant is null)
+        {
+            TempData["ErrorMessage"] = await _tenant.GetNoOperableBranchMessageAsync(userId.Value)
+                ?? "No branch assigned to your account.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var bill = await BuildBillAsync(restaurant, id);
+        if (bill is null)
+        {
+            TempData["ErrorMessage"] = "That order was not found on this branch.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        return View(bill);
+    }
+
+    /// <summary>
+    /// Loads one bill of this branch with everything the receipt prints (items, table, cashier,
+    /// booking, promotion). Shared by the bill page, the print sheet and the receipt image so all
+    /// three can never show different figures.
+    /// </summary>
+    private async Task<CashierBillViewModel?> BuildBillAsync(Restaurant restaurant, int orderId)
+    {
         var order = await _db.Orders
             .AsNoTracking()
             .Include(o => o.Items).ThenInclude(i => i.MenuItem)
@@ -315,33 +398,27 @@ public class OrdersController : Controller
             .Include(o => o.User)
             .Include(o => o.Reservation)
             .Include(o => o.Promotion)
-            .FirstOrDefaultAsync(o => o.OrderId == id && o.RestaurantId == rid);
+            .FirstOrDefaultAsync(o => o.OrderId == orderId && o.RestaurantId == restaurant.RestaurantId);
 
         if (order is null)
         {
-            TempData["ErrorMessage"] = "That order was not found on this branch.";
-            return RedirectToAction(nameof(Index));
+            return null;
         }
 
-        ViewData["Restaurant"] = restaurant;
-        ViewData["ActiveMenu"] = "Orders";
-
-        return View(new CashierBillViewModel
+        return new CashierBillViewModel
         {
             Restaurant = restaurant,
             Order = order,
-            Menu = await LoadMenuAsync(rid),
-            // Only a bill that can still change has anything to avail.
-            EligiblePromotions = order.Status is "Paid" or "Completed" or "Cancelled"
-                ? new List<PromotionOption>()
-                : await BuildPromotionOptionsAsync(rid, order.Items),
             ReservationLabel = order.Reservation is null
                 ? null
                 : $"{order.Reservation.GuestName} · {order.Reservation.PartySize} guest(s)"
-        });
+        };
     }
 
-    /// <summary>Adds a line to an open bill (adds to the quantity when the item is already on it).</summary>
+    /// <summary>
+    /// Adds a line to an open bill (adds to the quantity when the dish is already on it and the
+    /// kitchen has not finished that line yet).
+    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddItem(int id, int menuItemId, int qty = 1)
@@ -400,10 +477,13 @@ public class OrdersController : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var line = order.Items.FirstOrDefault(i => i.MenuItemId == item.MenuItemId);
+        var line = order.Items.FirstOrDefault(i => i.MenuItemId == item.MenuItemId && KitchenTickets.IsPending(i));
         if (line is null)
         {
-            _db.OrderItems.Add(new OrderItem
+            // Either the dish is not on the bill yet, or the kitchen already finished the line it is
+            // on. In that second case the extra portions are NEW work, so they get their own line —
+            // merging them into the finished one would hide them from the kitchen board.
+            line = new OrderItem
             {
                 OrderId = order.OrderId,
                 MenuItemId = item.MenuItemId,
@@ -411,7 +491,8 @@ public class OrdersController : Controller
                 Qty = qty,
                 UnitPrice = item.Price,
                 Subtotal = Math.Round(item.Price * qty, 2)
-            });
+            };
+            order.Items.Add(line);
         }
         else
         {
@@ -419,11 +500,17 @@ public class OrdersController : Controller
             line.Subtotal = Math.Round(line.UnitPrice * line.Qty, 2);
         }
 
+        // The ticket is no longer finished: whatever the kitchen already cooked stays stamped as
+        // ready, and the lines it still owes put the ticket back in front of it.
+        var sentBackToKitchen = KitchenTickets.ReopenForNewLines(order);
+
         await _db.SaveChangesAsync();
         await RecalculateAsync(order);
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = $"{qty} × {item.MenuName} was added to {order.OrderNumber}.";
+        TempData["SuccessMessage"] = sentBackToKitchen
+            ? $"{qty} × {item.MenuName} was added to {order.OrderNumber} — sent back to the kitchen."
+            : $"{qty} × {item.MenuName} was added to {order.OrderNumber}.";
         return RedirectToAction(nameof(Details), new { id });
     }
 

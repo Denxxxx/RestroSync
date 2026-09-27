@@ -43,6 +43,13 @@
  *    When the automatic spot (directly after the field) would land inside a flex row, put the
  *    span where you want it yourself with `<span data-field-error="fieldName"></span>`.
  *
+ * 5) Email availability - add `data-email-check` to an email input of a form that also carries
+ *    `data-validate`, plus `data-email-check-url` pointing at the endpoint that owns the test.
+ *    The address is asked of the server and a taken one is reported in the same message span and
+ *    BLOCKS the submit, so the message shows before the form is posted instead of after a reload.
+ *    `data-email-check-exclude="<userId>"` ignores one account (the edit dialog has to ignore the
+ *    member's own address, otherwise saving them unchanged would look like a duplicate).
+ *
  * All features are opt-in, so loading this file everywhere is harmless.
  */
 (function () {
@@ -276,6 +283,7 @@
     // Checkboxes/radios are skipped (a group would need one shared message). File inputs ARE
     // validated, which is what gives the profile-photo form its "This field is required." span.
     var SKIP_TYPES = ['hidden', 'submit', 'button', 'reset', 'image', 'radio', 'checkbox'];
+    var REQUIRED = 'This field is required.';
 
     function initFieldValidation(form) {
         var explicit = {};
@@ -307,6 +315,13 @@
             return form.querySelector('[data-field-error-node="' + field.name + '"]');
         }
 
+        // A field only earns a message once the user has engaged with it. A pristine field that merely
+        // loses focus — opening a dialog moves the focus around — must not be accused of being blank
+        // before anything has been typed, and a message left behind by a previous visit must not
+        // greet the next one.
+        var touched = {};
+        var attempted = false;
+
         function paint(field) {
             var node = nodeFor(field);
             if (!node) return;
@@ -314,8 +329,12 @@
             var message = field.validity.valid
                 ? ''
                 : field.validity.valueMissing
-                    ? 'This field is required.'
+                    ? REQUIRED
                     : (field.validationMessage || 'Please check this field.');
+
+            if (message === REQUIRED && !attempted && !touched[field.name]) {
+                message = '';
+            }
 
             // A page script may have written its own note here (e.g. "cash received is short").
             if (node.hasAttribute('data-field-error-custom')) {
@@ -326,14 +345,39 @@
             node.classList.toggle('hidden', !message);
         }
 
+        /** Wipes every message in the form — dialogs call this as they open. */
+        function clear() {
+            fields.forEach(function (field) {
+                var node = nodeFor(field);
+                if (!node) return;
+                node.removeAttribute('data-field-error-custom');
+                node.textContent = '';
+                node.classList.add('hidden');
+            });
+        }
+
         fields.forEach(function (field) {
             ['invalid', 'blur', 'input', 'change'].forEach(function (name) {
-                field.addEventListener(name, function () { paint(field); });
+                field.addEventListener(name, function () {
+                    if (name === 'input' || name === 'change') touched[field.name] = true;
+                    if (name === 'invalid') attempted = true;
+                    paint(field);
+                });
             });
         });
 
         form.addEventListener('submit', function () {
+            attempted = true;
             fields.forEach(function (field) { paint(field); });
+        });
+
+        // Cancelling a dialog resets its fields; the messages have to go with them.
+        form.addEventListener('reset', function () {
+            window.setTimeout(function () {
+                attempted = false;
+                touched = {};
+                clear();
+            }, 0);
         });
 
         // Escape hatch for rules the browser cannot express: report them under the same field.
@@ -355,6 +399,10 @@
         form.rsFieldRepaint = function (field) {
             paint(field);
         };
+
+        // Clear every message in the form — a dialog calls this as it opens, so a verdict from the
+        // last visit (or from the focus jump into the dialog) does not survive into the next one.
+        form.rsFieldClear = clear;
     }
 
     /* ---------------------------------------------------------- password matching */
@@ -365,11 +413,25 @@
 
         var error = form.querySelector('[data-password-error]');
         var message = "Passwords don't match.";
+        var showing = false;   // is the shared message span currently showing ours?
 
         function check() {
             var mismatch = confirm.value.length > 0 && password.value !== confirm.value;
             confirm.setCustomValidity(mismatch ? message : '');
             if (error) error.classList.toggle('hidden', !mismatch);
+
+            // The field's own message span paints BEFORE this listener runs (it was registered
+            // first), so without this it keeps the previous keystroke's verdict — "Passwords don't
+            // match" stays on screen even after the two boxes do match.
+            if (typeof form.rsFieldError !== 'function') return;
+
+            if (mismatch) {
+                form.rsFieldError(confirm, message);
+                showing = true;
+            } else if (showing) {
+                form.rsFieldError(confirm, '');
+                showing = false;
+            }
         }
 
         password.addEventListener('input', check);
@@ -381,9 +443,122 @@
         check();
     }
 
+    /* --------------------------------------------------- email availability */
+    /**
+     * Reports whether the email typed into a field is already taken, using the same message span as
+     * the built-in rules.
+     *
+     * The uniqueness rule lives on the server (one account per email address across every
+     * organisation), so this cannot be a browser rule - it has to ask. Because of that it also has
+     * to hold the submit: `setCustomValidity` only blocks a form that is ALREADY marked invalid, so
+     * a click straight after typing would otherwise post before the answer comes back. That is the
+     * whole point of the feature, so a pending submit is paused, checked, and then continued.
+     */
+    function initEmailCheck(input) {
+        var form = input.form;
+        if (!form || typeof form.rsFieldError !== 'function') return;
+
+        var url = input.getAttribute('data-email-check-url');
+        if (!url) return;
+
+        var message = input.getAttribute('data-email-check-message') || 'That email already has an account.';
+        var freeFor = null;   // the exact value the server last confirmed as free
+        var sequence = 0;     // drops the answer to a question that has since been replaced
+        var timer = null;
+
+        function value() {
+            return (input.value || '').trim();
+        }
+
+        function needsCheck() {
+            var current = value();
+            return current.length > 0
+                && !input.validity.typeMismatch
+                && current.toLowerCase() !== (freeFor || '').toLowerCase();
+        }
+
+        function apply(isFree, checked) {
+            if (isFree) {
+                freeFor = checked;
+                input.setCustomValidity('');
+                form.rsFieldError(input, '');
+                form.rsFieldRepaint(input);
+            } else {
+                freeFor = null;
+                input.setCustomValidity(message);
+                form.rsFieldError(input, message);
+            }
+        }
+
+        function ask(done) {
+            var current = value();
+            var exclude = input.getAttribute('data-email-check-exclude') || '';
+            var mine = ++sequence;
+            var query = url + (url.indexOf('?') === -1 ? '?' : '&') + 'email=' + encodeURIComponent(current)
+                + (exclude ? '&excludeUserId=' + encodeURIComponent(exclude) : '');
+
+            fetch(query, { headers: { Accept: 'application/json' } })
+                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (data) {
+                    if (mine !== sequence) return;
+                    var isFree = !data || data.available !== false;
+                    apply(isFree, current);
+                    if (done) done(isFree);
+                })
+                .catch(function () {
+                    if (mine !== sequence) return;
+                    // A network hiccup must never block a legitimate add; the server still decides.
+                    apply(true, current);
+                    if (done) done(true);
+                });
+        }
+
+        function schedule() {
+            if (timer) window.clearTimeout(timer);
+
+            if (!needsCheck()) {
+                apply(true, value());
+                return;
+            }
+
+            timer = window.setTimeout(function () { ask(null); }, 300);
+        }
+
+        input.addEventListener('blur', schedule);
+        input.addEventListener('change', schedule);
+
+        form.addEventListener('submit', function (event) {
+            if (!needsCheck()) return;
+
+            event.preventDefault();
+            if (form.getAttribute('data-email-check-pending') === '1') return;
+
+            form.setAttribute('data-email-check-pending', '1');
+            ask(function (isFree) {
+                form.removeAttribute('data-email-check-pending');
+                if (!isFree) return;   // the message is up; the field stays on screen
+                if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                else form.submit();
+            });
+        });
+
+        // Cancelling a dialog resets its fields - the old verdict must not survive that. Deliberately
+        // no repaint: the box is blank now, and repainting would stamp "This field is required." on it
+        // before the next person has typed anything.
+        form.addEventListener('reset', function () {
+            window.setTimeout(function () {
+                sequence++;
+                freeFor = null;
+                input.setCustomValidity('');
+                form.rsFieldError(input, '');
+            }, 0);
+        });
+    }
+
     function boot() {
         Array.prototype.forEach.call(document.querySelectorAll('[data-live-filter]'), initLiveFilter);
         Array.prototype.forEach.call(document.querySelectorAll('form[data-validate]'), initFieldValidation);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-email-check]'), initEmailCheck);
         Array.prototype.forEach.call(document.querySelectorAll('[data-password-confirm]'), function (field) {
             if (field.form) initPasswordMatch(field.form);
         });

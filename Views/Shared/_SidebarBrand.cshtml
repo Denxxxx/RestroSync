@@ -1,0 +1,19 @@
+@inject RestroSync.Services.TenantService Tenant
+@{
+    // One brand block for every area sidebar: the branch the account is signed in to shows its own
+    // logo and name, and a branch that has not branded itself (or has removed its logo) falls back to
+    // the RestroSync default. Shared so all six areas can never drift apart.
+    var area = ViewData["ProfileArea"] as string
+        ?? ViewContext.RouteData.Values["area"]?.ToString()
+        ?? "CashierStaff";
+
+    var branch = Tenant.CurrentUserId is int userId ? await Tenant.ResolveRestaurantAsync(userId) : null;
+    var logo = Branding.LogoUrl(branch, Url.Content(Branding.DefaultLogoPath));
+    var name = Branding.Name(branch);
+}
+<a asp-area="@area" asp-controller="Dashboard" asp-action="Index" class="flex items-center gap-3">
+    @* object-contain, not object-cover: a wordmark must never be cropped to fit the square slot.
+       data-brand-logo lets the profile page mirror a preview of a newly chosen logo here. *@
+    <img data-brand-logo src="@logo" alt="@name" class="h-9 w-9 shrink-0 rounded-xl object-contain shadow-sm" />
+    <span class="min-w-0 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-white">@name</span>
+</a>

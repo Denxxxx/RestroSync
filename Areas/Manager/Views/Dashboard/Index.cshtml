@@ -26,26 +26,6 @@
     return;
 }
 
-<!-- Header -->
-<div class="flex flex-wrap items-end justify-between gap-4">
-    <div>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">@restaurant.RestaurantName</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@DateTime.Today.ToString("dddd, MMMM d") · Run the restaurant from one place</p>
-    </div>
-    <div class="flex items-center gap-2">
-        <a asp-area="Manager" asp-controller="Tables" asp-action="Index"
-           class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
-            Reservations
-        </a>
-        <a asp-area="Manager" asp-controller="Orders" asp-action="Index"
-           class="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" /></svg>
-            Orders
-        </a>
-    </div>
-</div>
-
 <!-- KPI cards -->
 <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
@@ -72,13 +52,13 @@
 
 <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
     <!-- Upcoming reservations -->
-    <div class="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
-         data-live-filter data-target="#dash-reservations" data-live-pager-always="true">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+         data-live-filter data-target="#dash-reservations">
         <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">Upcoming reservations</h2>
             <a asp-area="Manager" asp-controller="Tables" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Manage →</a>
         </div>
-        <ul id="dash-reservations" class="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
+        <ul id="dash-reservations" class="divide-y divide-slate-100 dark:divide-slate-800">
             @foreach (var r in upcoming)
             {
                 var tableLabel = r.ReservationTables.Count == 0 ? "No table" : string.Join(", ", r.ReservationTables.Select(t => t.Table.TableNumber));
@@ -95,17 +75,17 @@
                 <li class="px-5 py-8 text-center text-sm text-slate-400">No upcoming reservations.</li>
             }
         </ul>
-        @await Html.PartialAsync("_TablePager", 15)
+        @await Html.PartialAsync("_TablePager", 8)
     </div>
 
     <!-- Recent orders -->
-    <div class="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
          data-live-filter data-target="#dash-orders">
         <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent orders</h2>
             <a asp-area="Manager" asp-controller="Orders" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">View all →</a>
         </div>
-        <ul id="dash-orders" class="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
+        <ul id="dash-orders" class="divide-y divide-slate-100 dark:divide-slate-800">
             @foreach (var o in recentOrders)
             {
                 var statusClass = o.Status switch

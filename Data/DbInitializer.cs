@@ -905,6 +905,17 @@ public static class DbInitializer
         o13.PaidAt = o13.CreatedAt.AddMinutes(45);
         orders.Add(o13);
 
+        // The kitchen already finished every line of the tickets that left the board, so only the
+        // live ones (Open/Preparing) still owe the kitchen anything.
+        foreach (var order in orders.Where(o => o.Status is "Ready" or "Served" or "Paid" or "Completed"))
+        {
+            var finishedAt = order.PaidAt ?? order.CreatedAt.AddMinutes(20);
+            foreach (var item in order.Items)
+            {
+                item.KitchenReadyAt = finishedAt;
+            }
+        }
+
         db.Orders.AddRange(orders);
         await db.SaveChangesAsync();
 

@@ -195,29 +195,36 @@ public class MembersController : Controller
             return RedirectBack(returnUrl);
         }
 
+        // One account per email address, anywhere in the system. Reusing the account that already
+        // owns the address used to quietly attach that person to the branch and still report a
+        // success — a duplicate is refused instead. The dialog asks the same question before it
+        // posts, so the owner sees this under the field rather than after a reload.
         var existing = await FindByEmailAsync(email);
-        ApplicationUser user;
         if (existing is not null)
         {
-            user = existing;
+            var alreadyHere = await _db.RestaurantMembers
+                .AnyAsync(m => m.RestaurantId == restaurantId && m.UserId == existing.Id);
+
+            TempData["ErrorMessage"] = alreadyHere
+                ? $"{existing.FullName} is already on \"{branch.RestaurantName}\" — {email} is their sign-in email."
+                : $"{email} already has an account, and duplicate emails are not allowed. Use a different email address.";
+            return RedirectBackToForm(returnUrl, restaurantId, role);
         }
-        else
+
+        var user = new ApplicationUser
         {
-            user = new ApplicationUser
-            {
-                UserName = email,
-                Email = email,
-                EmailConfirmed = true,
-                FirstName = firstName,
-                LastName = lastName,
-                IsActive = true
-            };
-            var result = await _userManager.CreateAsync(user, password);
-            if (!result.Succeeded)
-            {
-                TempData["ErrorMessage"] = string.Join(" ", result.Errors.Select(e => e.Description));
-                return RedirectBackToForm(returnUrl, restaurantId, role);
-            }
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FirstName = firstName,
+            LastName = lastName,
+            IsActive = true
+        };
+        var result = await _userManager.CreateAsync(user, password);
+        if (!result.Succeeded)
+        {
+            TempData["ErrorMessage"] = string.Join(" ", result.Errors.Select(e => e.Description));
+            return RedirectBackToForm(returnUrl, restaurantId, role);
         }
 
         if (!await _db.RestaurantMembers.AnyAsync(m => m.RestaurantId == restaurantId && m.UserId == user.Id))
@@ -263,13 +270,15 @@ public class MembersController : Controller
     /// <summary>
     /// Updates an existing team member: their name, their role, and — when a target branch is
     /// supplied — the branch they belong to (reassigning a manager or staff member to another
-    /// branch). The sign-in email is deliberately NOT editable here — it is the account's login
-    /// identifier. Used by the Edit dialogs on the team list and in the branch workspace.
+    /// branch). The sign-in email may also be corrected here, but it stays unique: an address that
+    /// already signs in to another account is refused (the dialog checks that before posting, and a
+    /// caller that sends no email at all — the branch workspace dialog — leaves it untouched).
+    /// Used by the Edit dialogs on the team list and in the branch workspace.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(
-        int id, string role, string firstName, string lastName,
+        int id, string role, string firstName, string lastName, string? email = null,
         int? restaurantId = null, string? returnUrl = null)
     {
         var userId = _tenant.CurrentUserId;
@@ -310,6 +319,25 @@ public class MembersController : Controller
         }
 
         var changes = new List<string>();
+
+        // The sign-in email can be corrected, but never to an address that is already in use.
+        var newEmail = InputSanitizer.SanitizeEmail(email);
+        if (!string.IsNullOrWhiteSpace(newEmail)
+            && !string.Equals(newEmail, membership.User.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            if (await FindByEmailAsync(newEmail, membership.UserId) is not null)
+            {
+                TempData["ErrorMessage"] = $"{newEmail} already has an account, and duplicate emails are not allowed.";
+                return RedirectBack(returnUrl);
+            }
+
+            changes.Add($"email {membership.User.Email} → {newEmail}");
+            // Sign-in is by email only and the app ignores Identity's normalised columns, so the
+            // address is mirrored onto UserName rather than pushed through the Identity stores.
+            membership.User.Email = newEmail;
+            membership.User.UserName = newEmail;
+            membership.User.UpdatedAt = DateTime.UtcNow;
+        }
 
         // Branch change = move the membership row (roles and access are derived from it).
         if (restaurantId is int targetId && targetId != membership.RestaurantId)
@@ -410,6 +438,44 @@ public class MembersController : Controller
         return RedirectBack(returnUrl);
     }
 
-    private Task<ApplicationUser?> FindByEmailAsync(string email) =>
-        _userManager.Users.FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == email.ToLower());
+    /// <summary>
+    /// Answers "is this email free?" for the Add and Edit dialogs, so a duplicate is reported under
+    /// the field before the form is posted instead of as a toast after a reload. The rule lives
+    /// here: one account per email address, across every organisation.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> CheckEmail(string? email, int? excludeUserId = null)
+    {
+        var userId = _tenant.CurrentUserId;
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var org = await _tenant.GetOrgForUserAsync(userId.Value);
+        if (org is null)
+        {
+            return Json(new { available = false, message = "Your account is not linked to an organisation." });
+        }
+
+        var candidate = InputSanitizer.SanitizeEmail(email);
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            // Nothing to judge yet — the field's own "required" rule covers an empty box.
+            return Json(new { available = true, message = (string?)null });
+        }
+
+        var taken = await FindByEmailAsync(candidate, excludeUserId) is not null;
+        return Json(new
+        {
+            available = !taken,
+            message = taken ? $"{candidate} already has an account." : null
+        });
+    }
+
+    private Task<ApplicationUser?> FindByEmailAsync(string email, int? exceptUserId = null) =>
+        _userManager.Users.FirstOrDefaultAsync(u =>
+            u.Email != null
+            && u.Email.ToLower() == email.ToLower()
+            && (exceptUserId == null || u.Id != exceptUserId));
 }

@@ -23,7 +23,7 @@ namespace RestroSync.Areas.Staff.Controllers;
 ///   • spoilage/damage is a wastage write-down, and a shelf count is an ADJUSTMENT of the
 ///     difference, so "I counted 7" is recorded as the correction, not as a new delivery.
 /// </summary>
-[Authorize(Roles = "Inventory Staff,Manager,Owner")]
+[Authorize(Roles = "Inventory Staff,Owner")]
 [Area("InventoryStaff")]
 public class InventoryController : Controller
 {

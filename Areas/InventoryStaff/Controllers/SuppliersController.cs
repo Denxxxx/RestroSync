@@ -17,7 +17,7 @@ namespace RestroSync.Areas.InventoryStaff.Controllers;
 /// editing a supplier stays with the manager (Manager → Suppliers); the store room only needs to
 /// know who delivered what.
 /// </summary>
-[Authorize(Roles = "Inventory Staff,Manager,Owner")]
+[Authorize(Roles = "Inventory Staff,Owner")]
 [Area("InventoryStaff")]
 public class SuppliersController : Controller
 {

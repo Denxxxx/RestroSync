@@ -1,0 +1,198 @@
+@model RestroSync.Models.ViewModels.KitchenHistoryViewModel
+@{
+    ViewData["Title"] = "Order History";
+    ViewData["ActiveMenu"] = "History";
+
+    var restaurant = ViewData["Restaurant"] as RestroSync.Models.Restaurant;
+    var roleLabel = User.IsInRole("Owner") ? "Owner" : User.IsInRole("Manager") ? "Manager" : "Kitchen Staff";
+
+    string StatusClass(string status) => status switch
+    {
+        "Completed" or "Paid" or "Ready" or "Served" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+        "Preparing" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+        "Cancelled" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
+        _ => "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+    };
+
+    var today = DateTime.Today;
+    var presets = new (string Label, DateTime From, DateTime To)[]
+    {
+        ("Today", today, today),
+        ("Last 7 days", today.AddDays(-6), today),
+        ("Last 30 days", today.AddDays(-29), today),
+        ("This month", new DateTime(today.Year, today.Month, 1), today)
+    };
+
+    var fromValue = Model.From.ToString("yyyy-MM-dd");
+    var toValue = Model.To.ToString("yyyy-MM-dd");
+}
+
+@await Html.PartialAsync("_Toast")
+
+@if (restaurant is null)
+{
+    <div class="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">No branch assigned</h1>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Your account isn't assigned to a restaurant branch. Ask the organisation owner to add you to a branch.
+        </p>
+    </div>
+    return;
+}
+
+<!-- Date range + status -->
+<div class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+    <form method="get" asp-area="KitchenStaff" asp-controller="History" asp-action="Index"
+          class="flex flex-wrap items-end gap-3 p-5">
+        <div>
+            <label for="history-from" class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">From</label>
+            <input id="history-from" type="date" name="from" value="@fromValue" max="@today.ToString("yyyy-MM-dd")"
+                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" />
+        </div>
+        <div>
+            <label for="history-to" class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">To</label>
+            <input id="history-to" type="date" name="to" value="@toValue" max="@today.ToString("yyyy-MM-dd")"
+                   class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" />
+        </div>
+        <div>
+            <label for="history-status" class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Status</label>
+            <select id="history-status" name="status"
+                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                <option value="">All statuses</option>
+                @foreach (var s in new[] { "Open", "Preparing", "Ready", "Served", "Paid", "Completed", "Cancelled" })
+                {
+                    <option value="@s" selected="@(Model.Status == s)">@s</option>
+                }
+            </select>
+        </div>
+        <button type="submit"
+                class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">
+            Apply
+        </button>
+        <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
+            @foreach (var p in presets)
+            {
+                var active = p.From == Model.From && p.To == Model.To;
+                <a asp-area="KitchenStaff" asp-controller="History" asp-action="Index"
+                   asp-route-from="@p.From.ToString("yyyy-MM-dd")" asp-route-to="@p.To.ToString("yyyy-MM-dd")" asp-route-status="@Model.Status"
+                   class="rounded-full px-3 py-1.5 text-xs font-semibold transition @(active ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700")">
+                    @p.Label
+                </a>
+            }
+        </div>
+    </form>
+
+    @if (Model.RangeClamped)
+    {
+        <p class="border-t border-slate-100 px-5 py-3 text-xs text-amber-700 dark:border-slate-800 dark:text-amber-400">
+            That range was too long to show at once — narrowed to the last 92 days.
+        </p>
+    }
+</div>
+
+<!-- Totals for the selected window -->
+<div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Tickets</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">@Model.TotalOrders</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Items cooked</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">@Model.ItemsSold</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Value sold</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">₱@Model.Revenue.ToString("N2")</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Cancelled</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">@Model.CancelledCount</p>
+    </div>
+</div>
+
+<!-- Tickets -->
+<div class="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+     data-live-filter data-target="#history-table" data-live-pager-always="true">
+    <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-5 dark:border-slate-800">
+        <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">
+                @Model.From.ToString("MMM d, yyyy") – @Model.To.ToString("MMM d, yyyy")
+            </h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">
+                <span data-live-count>@Model.Rows.Count of @Model.Rows.Count</span> ticket(s)
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <input type="search" data-live-search placeholder="Search order, table, guest or dish…"
+                   aria-label="Search tickets"
+                   class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm sm:w-72 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" />
+            <button type="button" data-live-clear
+                    class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                Clear
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table id="history-table" class="w-full text-left text-sm">
+            <thead>
+                <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                    <th class="px-5 py-3 font-semibold">Placed</th>
+                    <th class="px-5 py-3 font-semibold">Order</th>
+                    <th class="px-5 py-3 font-semibold">Table / Type</th>
+                    <th class="px-5 py-3 font-semibold">Items</th>
+                    <th class="px-5 py-3 font-semibold">Ready</th>
+                    <th class="px-5 py-3 font-semibold">Status</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="px-5 py-12 text-center">
+                            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">No tickets in this range.</p>
+                            <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Pick a wider date range or clear the status filter.</p>
+                        </td>
+                    </tr>
+                }
+                @foreach (var row in Model.Rows)
+                {
+                    var placed = row.CreatedAt.ToLocalTime();
+                    <tr data-live-row data-search="@row.SearchText" class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="whitespace-nowrap px-5 py-3 text-slate-500 dark:text-slate-400">
+                            <span class="block text-slate-700 dark:text-slate-200">@placed.ToString("MMM d")</span>
+                            <span class="block text-xs">@placed.ToString("h:mm tt")</span>
+                        </td>
+                        <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">
+                            @row.OrderNumber
+                            @if (!string.IsNullOrWhiteSpace(row.CustomerName))
+                            {
+                                <span class="block text-xs font-normal text-slate-400 dark:text-slate-500">@row.CustomerName</span>
+                            }
+                        </td>
+                        <td class="px-5 py-3 text-slate-500 dark:text-slate-400">
+                            @(row.TableNumber is string t ? $"Table {t}" : row.OrderType)
+                        </td>
+                        <td class="px-5 py-3 text-slate-500 dark:text-slate-400">
+                            <span class="block">@row.Lines</span>
+                            <span class="block text-xs">@row.ItemsSold item(s) · ₱@row.Total.ToString("N2")</span>
+                        </td>
+                        <td class="whitespace-nowrap px-5 py-3 text-slate-500 dark:text-slate-400">
+                            @(row.ReadyAt.HasValue ? row.ReadyAt.Value.ToLocalTime().ToString("h:mm tt") : "—")
+                        </td>
+                        <td class="px-5 py-3">
+                            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @StatusClass(row.Status)">@row.Status</span>
+                        </td>
+                    </tr>
+                }
+                <tr data-live-empty hidden>
+                    <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                        No ticket matches that search.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    @await Html.PartialAsync("_TablePager", 25)
+</div>

@@ -74,7 +74,9 @@ public class OrdersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var order = await _db.Orders.FirstOrDefaultAsync(o => o.OrderId == id && o.RestaurantId == restaurant.RestaurantId);
+        var order = await _db.Orders
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.OrderId == id && o.RestaurantId == restaurant.RestaurantId);
         if (order is null)
         {
             TempData["ErrorMessage"] = "Order not found.";
@@ -118,6 +120,13 @@ public class OrdersController : Controller
         }
 
         order.Status = status;
+        if (status == "Ready")
+        {
+            // Same rule as the kitchen board: finishing a ticket stamps its unfinished lines, so an
+            // add-on ordered afterwards shows up as new work instead of riding along as ready.
+            KitchenTickets.MarkReady(order.Items, DateTime.UtcNow);
+        }
+
         if (status is "Paid" or "Completed")
         {
             order.PaidAt = DateTime.UtcNow;

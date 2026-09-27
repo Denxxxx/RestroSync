@@ -1,0 +1,108 @@
+@model RestroSync.Models.ViewModels.CashierBillViewModel
+@{
+    Layout = null;
+
+    // The printed slip is a PICTURE of the receipt the server rendered from the saved bill, so this
+    // page holds no figure that can be rewritten before printing. It keeps the 80 mm layout and the
+    // sheet scales it up to take the whole page, which is why it always comes out on one sheet.
+    var imageUrl = Url.Action("ReceiptImage", "Orders", new { area = "CashierStaff", id = Model.Order.OrderId });
+    var sheetTitle = $"{Model.Order.OrderNumber} · Print receipt";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@sheetTitle</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        html, body { margin: 0; background: #475569; }
+
+        /* One whole sheet of paper. The slip is scaled as large as the page allows, so a long or a
+           short bill still prints on a single sheet. */
+        .sheet {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 210mm;
+            height: 296mm;
+            margin: 16px auto;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, .35);
+        }
+
+        /* object-fit: contain is what makes the 80 mm slip fill the sheet — the picture is scaled up
+           as far as the page allows, keeping its shape, so it is one whole sheet whether the bill has
+           two lines or twenty. */
+        .sheet img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+        @@page { size: A4 portrait; margin: 0; }
+
+        @@media print {
+            html, body { background: #fff; }
+            #print-bar { display: none !important; }
+            .sheet { width: 210mm; height: 296mm; margin: 0; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+
+    @* Screen only — never part of the printed sheet. *@
+    <div id="print-bar" class="no-print flex flex-wrap items-center justify-between gap-3 bg-slate-800 px-3 py-2 text-sm text-slate-200">
+        <p class="min-w-0">
+            Printing <span class="font-semibold text-white">@Model.Order.OrderNumber</span>
+            <span class="text-slate-400">· @Model.Restaurant.RestaurantName · ₱@Model.Order.Total.ToString("N2")</span>
+            <span class="text-slate-400">— this is the system's own copy of the receipt, so there is nothing on it to edit here.</span>
+        </p>
+        <div class="flex shrink-0 items-center gap-2">
+            <button type="button" id="print-again"
+                    class="rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-500">
+                Print
+            </button>
+            <button type="button" onclick="window.close()"
+                    class="rounded-lg border border-slate-600 bg-slate-700 px-3.5 py-2 text-sm font-medium text-slate-100 transition hover:bg-slate-600">
+                Close
+            </button>
+        </div>
+    </div>
+
+    @* The receipt. Loaded from the server, and the only content of the sheet. *@
+    <div class="sheet">
+        <img id="sheet-image" src="@imageUrl" alt="Receipt @Model.Order.OrderNumber" />
+    </div>
+
+    <script>
+        (function () {
+            var image = document.getElementById('sheet-image');
+            var retry = document.getElementById('print-again');
+            var printed = false;
+
+            function printSheet() {
+                try {
+                    window.focus();
+                    window.print();
+                } catch (e) {
+                    /* nothing else to try — the Print button stays available */
+                }
+            }
+
+            function autoPrint() {
+                if (printed) { return; }
+                printed = true;
+                // A short beat so the picture is painted before the dialog takes its snapshot.
+                window.setTimeout(printSheet, 250);
+            }
+
+            if (image.complete) {
+                autoPrint();
+            } else {
+                image.addEventListener('load', autoPrint);
+                image.addEventListener('error', function () { printed = true; });
+            }
+
+            retry.addEventListener('click', printSheet);
+        })();
+    </script>
+</body>
+</html>
