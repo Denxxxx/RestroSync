@@ -6,9 +6,17 @@
     var restaurant = Model.Restaurant;
     var customer = Model.Customer;
 
-    var initials = string.Concat(
-        (customer.FirstName ?? "?").Trim().Take(1),
-        (customer.LastName ?? string.Empty).Trim().Take(1)).ToUpperInvariant();
+    // NOTE: slice the string with a range ([..1] -> string) — do NOT use .Take(1), which yields
+    // IEnumerable<char> and makes string.Concat bind to Concat(object, object), so the page prints
+    // the LINQ iterator's type name instead of the letters.
+    string Initial(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim()[..1].ToUpperInvariant();
+
+    var initials = Initial(customer.FirstName) + Initial(customer.LastName);
+    if (initials.Length == 0)
+    {
+        initials = "?";
+    }
 
     var tags = (customer.Tags ?? string.Empty)
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
