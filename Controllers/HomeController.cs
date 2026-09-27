@@ -64,6 +64,24 @@ public class HomeController : Controller
     }
 
     /// <summary>
+    /// The target of <c>app.UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}")</c> in
+    /// Program.cs — the friendly page for a URL that matches nothing (404) or any other error
+    /// that is not an exception (400, 405, ...). The status code is preserved, only the body is
+    /// replaced, and a signed-in user gets a shortcut back to their own dashboard.
+    /// Deliberately has no signed-in guard and accepts every HTTP method (re-execution keeps the
+    /// original method, so a POST that 404s must not turn into a 405).
+    /// </summary>
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> StatusCode(int code = 404)
+    {
+        ViewData["HomeArea"] = _tenant.CurrentUserId is int userId
+            ? await _tenant.ResolveHomeAreaAsync(userId)
+            : null;
+
+        return View(code);
+    }
+
+    /// <summary>
     /// Returns a redirect for an already signed-in user (null for anonymous visitors), so the
     /// public pages cannot be browsed while logged in. An account with no membership anywhere
     /// is sent to the login page, which clears the unusable session.

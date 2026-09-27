@@ -11,6 +11,14 @@ namespace RestroSync.Services;
 /// </summary>
 public class StripeService
 {
+    /// <summary>
+    /// How long a Checkout Session stays payable before Stripe expires it. Stripe only accepts
+    /// a value from 30 minutes to 24 hours, so 30 is the SHORTEST window possible (the default
+    /// would be a full 24 hours). Expiring the page does not cancel the pending subscription
+    /// behind it — Stripe expires that itself 23 hours after creation.
+    /// </summary>
+    private const int CheckoutWindowMinutes = 30;
+
     private readonly string _secretKey;
     private readonly string _publishableKey;
     private readonly string _webhookSecret;
@@ -58,6 +66,8 @@ public class StripeService
             CancelUrl = cancelUrl,
             ClientReferenceId = orgSlug,
             AllowPromotionCodes = true,
+            // Abandoned checkouts stop being payable after 30 minutes (Stripe's minimum).
+            ExpiresAt = DateTime.UtcNow.AddMinutes(CheckoutWindowMinutes),
             LineItems = new List<SessionLineItemOptions>
             {
                 new() { Price = price.Id, Quantity = 1 }

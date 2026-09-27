@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace RestroSync.Models.ViewModels;
 
@@ -48,4 +49,12 @@ public class RegisterViewModel
     /// <summary>Monthly | Annual.</summary>
     [Required]
     public string BillingCycle { get; set; } = "Monthly";
+
+    /// <summary>
+    /// The token Google's reCAPTCHA widget posts automatically as "g-recaptcha-response".
+    /// Checked server-side by RecaptchaService; the widget only appears when the keys are
+    /// configured in appsettings.json ("Recaptcha" section).
+    /// </summary>
+    [FromForm(Name = "g-recaptcha-response")]
+    public string? RecaptchaToken { get; set; }
 }

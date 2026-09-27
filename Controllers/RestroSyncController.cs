@@ -24,18 +24,28 @@ namespace RestroSync.Controllers;
 /// </summary>
 public class RestroSyncController : Controller
 {
+    /// <summary>
+    /// How long a "Remember me" sign-in lasts on the device. Without it the cookie is a
+    /// session cookie (gone when the browser closes) and still capped by the global
+    /// 8-hour ExpireTimeSpan configured in Program.cs.
+    /// </summary>
+    private const int RememberMeDays = 30;
+
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly TenantService _tenant;
+    private readonly RecaptchaService _recaptcha;
 
     public RestroSyncController(
         SignInManager<ApplicationUser> signInManager,
         UserManager<ApplicationUser> userManager,
-        TenantService tenant)
+        TenantService tenant,
+        RecaptchaService recaptcha)
     {
         _signInManager = signInManager;
         _userManager = userManager;
         _tenant = tenant;
+        _recaptcha = recaptcha;
     }
 
     [HttpGet("Login")]
@@ -73,6 +83,16 @@ public class RestroSyncController : Controller
             return View(model);
         }
 
+        // reCAPTCHA (skipped entirely until the keys are set in appsettings.json "Recaptcha").
+        var captchaOk = await _recaptcha.VerifyAsync(
+            model.RecaptchaToken,
+            HttpContext.Connection.RemoteIpAddress?.ToString());
+        if (!captchaOk)
+        {
+            ModelState.AddModelError(string.Empty, "Please confirm you are not a robot.");
+            return View(model);
+        }
+
         var email = (model.Email ?? string.Empty).Trim().ToLowerInvariant();
 
         // Every account — platform admin, business owner and staff — is a row in the `users`
@@ -91,14 +111,25 @@ public class RestroSyncController : Controller
             return View(model);
         }
 
-        var result = await _signInManager.PasswordSignInAsync(
+        // CheckPasswordSignInAsync runs the full credential + lockout + "allowed" checks but does
+        // NOT write the auth cookie, so we issue it ourselves with the right lifetime.
+        var result = await _signInManager.CheckPasswordSignInAsync(
             user,
             model.Password,
-            isPersistent: model.RememberMe,
             lockoutOnFailure: true);
 
         if (result.Succeeded)
         {
+            await _signInManager.SignInAsync(user, new AuthenticationProperties
+            {
+                // Ticked = persistent cookie that survives browser restarts for RememberMeDays.
+                // ExpiresUtc OVERRIDES the global 8-hour ExpireTimeSpan (and switches sliding
+                // expiration off for this login), so the window is a true 30 days.
+                // Unticked = session cookie: gone when the browser closes.
+                IsPersistent = model.RememberMe,
+                ExpiresUtc = model.RememberMe ? DateTimeOffset.UtcNow.AddDays(RememberMeDays) : null
+            });
+
             return Redirect(await AreaLandingAsync(user.Id, returnUrl));
         }
 

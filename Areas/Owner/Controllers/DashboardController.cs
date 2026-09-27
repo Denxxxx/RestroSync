@@ -14,13 +14,15 @@ public class DashboardController : Controller
     private readonly TenantService _tenant;
     private readonly Services.StripeService _stripe;
     private readonly BillingTracker _tracker;
+    private readonly RecaptchaService _recaptcha;
 
-    public DashboardController(AppDbContext db, TenantService tenant, Services.StripeService stripe, BillingTracker tracker)
+    public DashboardController(AppDbContext db, TenantService tenant, Services.StripeService stripe, BillingTracker tracker, RecaptchaService recaptcha)
     {
         _db = db;
         _tenant = tenant;
         _stripe = stripe;
         _tracker = tracker;
+        _recaptcha = recaptcha;
     }
 
     public async Task<IActionResult> Index()
@@ -72,10 +74,22 @@ public class DashboardController : Controller
     /// Resumes Stripe Checkout for an organisation whose payment was never completed
     /// (e.g. the owner signed up, then closed the payment page before paying). Reached from
     /// the "Finish setting up your subscription" banner on the owner dashboard.
+    /// POST only, and gated by the same reCAPTCHA as the sign-up form.
     /// </summary>
-    [HttpGet]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CompletePayment()
     {
+        // reCAPTCHA (skipped entirely until the keys are set in appsettings.json "Recaptcha").
+        var captchaOk = await _recaptcha.VerifyAsync(
+            Request.Form["g-recaptcha-response"],
+            HttpContext.Connection.RemoteIpAddress?.ToString());
+        if (!captchaOk)
+        {
+            TempData["ErrorMessage"] = "Please confirm you are not a robot, then try again.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var userId = _tenant.CurrentUserId;
         if (userId is null)
         {

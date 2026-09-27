@@ -19,6 +19,7 @@ public class AccountController : Controller
     private readonly AppDbContext _db;
     private readonly StripeService _stripe;
     private readonly BillingTracker _tracker;
+    private readonly RecaptchaService _recaptcha;
     private readonly ILogger<AccountController> _logger;
 
     public AccountController(
@@ -26,12 +27,14 @@ public class AccountController : Controller
         AppDbContext db,
         StripeService stripe,
         BillingTracker tracker,
+        RecaptchaService recaptcha,
         ILogger<AccountController> logger)
     {
         _userManager = userManager;
         _db = db;
         _stripe = stripe;
         _tracker = tracker;
+        _recaptcha = recaptcha;
         _logger = logger;
     }
 
@@ -72,6 +75,16 @@ public class AccountController : Controller
 
         if (!ModelState.IsValid)
         {
+            return View(model);
+        }
+
+        // reCAPTCHA (skipped entirely until the keys are set in appsettings.json "Recaptcha").
+        var captchaOk = await _recaptcha.VerifyAsync(
+            model.RecaptchaToken,
+            HttpContext.Connection.RemoteIpAddress?.ToString());
+        if (!captchaOk)
+        {
+            ModelState.AddModelError(string.Empty, "Please confirm you are not a robot.");
             return View(model);
         }
 

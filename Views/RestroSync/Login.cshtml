@@ -1,7 +1,11 @@
 @model RestroSync.Models.LoginViewModel
+@using Microsoft.Extensions.Options
+@using RestroSync.Services
+@inject IOptions<RecaptchaOptions> RecaptchaConfig
 @{
     ViewData["Title"] = "Login";
     Layout = null;
+    var recaptcha = RecaptchaConfig.Value;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -87,6 +91,15 @@
                         </label>
                     </div>
 
+                    <!-- reCAPTCHA — only rendered once the keys are set in appsettings.json -->
+                    @if (recaptcha.IsConfigured)
+                    {
+                        <div class="flex justify-center">
+                            <div class="g-recaptcha" data-sitekey="@recaptcha.SiteKey" data-theme="light"></div>
+                        </div>
+                        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+                    }
+
                     <!-- Submit -->
                     <button type="submit"
                             class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2">
@@ -96,7 +109,8 @@
 
                 <p class="mt-6 text-center text-sm text-slate-500">
                     Don't have an account?
-                    <a href="#" class="font-semibold text-indigo-600 hover:text-indigo-500">Contact admin</a>
+                    <a asp-controller="Home" asp-action="Index" asp-fragment="pricing"
+                       class="font-semibold text-indigo-600 hover:text-indigo-500">Sign up</a>
                 </p>
             </div>
         </div>

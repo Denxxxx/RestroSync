@@ -18,6 +18,14 @@ public class LoginViewModel
     [Display(Name = "Remember me")]
     public bool RememberMe { get; set; }
 
+    /// <summary>
+    /// The token Google's reCAPTCHA widget posts automatically as "g-recaptcha-response".
+    /// Checked server-side by RecaptchaService; the widget is only shown when the keys
+    /// are configured in appsettings.json ("Recaptcha" section).
+    /// </summary>
+    [FromForm(Name = "g-recaptcha-response")]
+    public string? RecaptchaToken { get; set; }
+
     [HiddenInput]
     public string? ReturnUrl { get; set; }
 }

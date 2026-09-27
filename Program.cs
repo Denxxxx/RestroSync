@@ -34,6 +34,12 @@ builder.Services.AddScoped<RestroSync.Services.InventoryStockService>();
 // reaches the browser — the page only posts the chosen image.
 builder.Services.AddHttpClient<RestroSync.Services.CloudinaryService>();
 
+// Google reCAPTCHA on the login form. Keys live in appsettings.json "Recaptcha" — while the
+// keys are empty the widget is hidden and the check is skipped, so nothing breaks.
+builder.Services.Configure<RestroSync.Services.RecaptchaOptions>(
+    builder.Configuration.GetSection("Recaptcha"));
+builder.Services.AddHttpClient<RestroSync.Services.RecaptchaService>();
+
 // Membership-driven roles (ERD): roles are derived from organization_members /
 // restaurant_members on every request instead of stored ASP.NET Identity roles.
 builder.Services.AddScoped<IClaimsTransformation, MembershipClaimsTransformer>();
@@ -160,6 +166,15 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
+// Friendly pages for HTTP errors that are NOT exceptions: a mistyped URL (404), a
+// disallowed method (405), a rejected request (400) and so on. The request is re-run
+// through HomeController.StatusCode, which keeps the ORIGINAL status code but renders a
+// page the visitor can read. /api is excluded so the Stripe webhook keeps answering with
+// a bare status and no HTML body.
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api"),
+    branch => branch.UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}"));
 
 app.UseHttpsRedirection();
 app.UseRouting();

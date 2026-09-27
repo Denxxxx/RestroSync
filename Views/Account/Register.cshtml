@@ -1,7 +1,11 @@
 @model RegisterViewModel
+@using Microsoft.Extensions.Options
+@using RestroSync.Services
+@inject IOptions<RecaptchaOptions> RecaptchaConfig
 @{
     ViewData["Title"] = "Create your account";
     Layout = "_PublicLayout";
+    var recaptcha = RecaptchaConfig.Value;
     var plan = (PlanDefinition?)ViewData["DisplayPlan"] ?? Plans.Find(Model.Plan) ?? Plans.All.First(p => p.Key == "Growth");
     var cycle = Model.BillingCycle == "Annual" ? "Annual" : "Monthly";
     var price = cycle == "Annual" ? plan.AnnualPrice : plan.MonthlyPrice;
@@ -29,6 +33,24 @@
                 <p class="mt-1 text-xs text-emerald-200">
                     @(cycle == "Annual" ? "Billed annually — save ~17%" : "Billed monthly")
                 </p>
+
+                @* Pick the plan BEFORE creating the account. These are plain links, so the page is
+                   re-rendered server-side with that plan's price and features (no JS needed). *@
+                <div class="mt-6">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-200">Choose your plan</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        @foreach (var p in Plans.All)
+                        {
+                            var selected = string.Equals(p.Key, plan.Key, StringComparison.OrdinalIgnoreCase);
+                            <a asp-controller="Account" asp-action="Register"
+                               asp-route-plan="@p.Key" asp-route-cycle="@cycle"
+                               aria-current="@(selected ? "true" : null)"
+                               class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition @(selected ? "bg-white text-emerald-700" : "bg-white/15 text-emerald-100 hover:bg-white/25")">
+                                @p.Name
+                            </a>
+                        }
+                    </div>
+                </div>
 
                 <div class="mt-8 rounded-xl bg-white/10 p-5">
                     <p class="text-xs font-semibold uppercase tracking-wider text-emerald-200">What's included</p>
@@ -106,6 +128,15 @@
                         By creating an account you agree to RestroSync's Terms of Service and Privacy Policy.
                         You'll be taken to Stripe's secure checkout to complete your payment.
                     </p>
+
+                    <!-- reCAPTCHA — only rendered once the keys are set in appsettings.json -->
+                    @if (recaptcha.IsConfigured)
+                    {
+                        <div class="flex justify-center">
+                            <div class="g-recaptcha" data-sitekey="@recaptcha.SiteKey" data-theme="light"></div>
+                        </div>
+                        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+                    }
 
                     <button type="submit"
                             class="w-full rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2">

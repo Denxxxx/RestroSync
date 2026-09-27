@@ -1,0 +1,81 @@
+@model int
+@{
+    // Friendly page for HTTP errors that are not exceptions (404 for a URL that matches
+    // nothing, 400, 405, ...). Reached via app.UseStatusCodePagesWithReExecute in Program.cs,
+    // which keeps the original status code and only swaps in this body.
+    var code = Model;
+    var isNotFound = code == 404;
+    var homeArea = ViewData["HomeArea"] as string;
+
+    ViewData["Title"] = isNotFound
+        ? "Page not found — RestroSync"
+        : $"Request failed ({code}) — RestroSync";
+    Layout = "_PublicLayout";
+}
+
+<section class="bg-slate-50">
+    <div class="mx-auto max-w-xl px-4 py-20 sm:px-6">
+        <div class="overflow-hidden rounded-2xl bg-white text-center shadow-sm">
+            <div class="px-8 pt-10">
+                <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                    @if (isNotFound)
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-8 w-8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.35-5.4a6.75 6.75 0 11-13.5 0 6.75 6.75 0 0113.5 0z" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-8 w-8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
+                    }
+                </span>
+
+                <h1 class="mt-6 text-2xl font-bold tracking-tight text-slate-900">
+                    @(isNotFound ? "This page does not exist" : "We couldn't complete that request")
+                </h1>
+
+                <p class="mt-2 text-slate-500">
+                    @if (isNotFound)
+                    {
+                        <text>The page you asked for isn't here — the address may be mistyped, or the page may have been moved. Use the button below to get back on track.</text>
+                    }
+                    else
+                    {
+                        <text>Something about that request wasn't right. Please go back and try again.</text>
+                    }
+                </p>
+
+                <p class="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-left font-mono text-xs text-slate-500">
+                    Error code: @code
+                </p>
+            </div>
+
+            <div class="mt-8 border-t border-slate-100 bg-slate-50 px-8 py-6">
+                @if (homeArea is not null)
+                {
+                    <a asp-area="@homeArea" asp-controller="Dashboard" asp-action="Index"
+                       class="inline-block w-full rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                        Go to my dashboard
+                    </a>
+                    <a asp-controller="Home" asp-action="Index"
+                       class="mt-3 inline-block w-full rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
+                        Back to home
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Home" asp-action="Index"
+                       class="inline-block w-full rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+                        Back to home
+                    </a>
+                    <a asp-controller="RestroSync" asp-action="Login"
+                       class="mt-3 inline-block w-full rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
+                        Sign in
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</section>

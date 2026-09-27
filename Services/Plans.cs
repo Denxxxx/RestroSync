@@ -32,12 +32,13 @@ public static class Plans
             MonthlyPrice = 1490m, AnnualPrice = 14900m, BranchLimit = 1, SeatLimit = 5, Highlight = false,
             Features = new[]
             {
-                "1 restaurant branch",
-                "Up to 5 staff accounts",
-                "Menu & inventory",
-                "Orders & reservations",
-                "Standard reports",
-                "Email support"
+                "1 branch, up to 5 staff accounts",
+                "Cashier till with printable receipts",
+                "Menu, categories & recipes",
+                "Tables, reservations & seating",
+                "Kitchen order board",
+                "Inventory batches with expiry tracking",
+                "Sales & stock reports"
             }
         },
         new()
@@ -46,12 +47,13 @@ public static class Plans
             MonthlyPrice = 3990m, AnnualPrice = 39900m, BranchLimit = 5, SeatLimit = 25, Highlight = true,
             Features = new[]
             {
-                "Up to 5 restaurant branches",
-                "Up to 25 staff accounts",
+                "Up to 5 branches, 25 staff accounts",
                 "Everything in Starter",
-                "Cashier, kitchen & inventory roles",
-                "Advanced reports & insights",
-                "Priority support"
+                "Purchasing with approvals & partial deliveries",
+                "Supplier price lists & goods receipts",
+                "Stock transfers between branches",
+                "Promotions & till discounts",
+                "Reports export to PDF & CSV"
             }
         },
         new()
@@ -60,12 +62,13 @@ public static class Plans
             MonthlyPrice = 9990m, AnnualPrice = 99900m, BranchLimit = 25, SeatLimit = 100, Highlight = false,
             Features = new[]
             {
-                "Up to 25 restaurant branches",
-                "Up to 100 staff accounts",
+                "Up to 25 branches, 100 staff accounts",
                 "Everything in Growth",
-                "Multi-branch analytics",
-                "Dedicated success manager",
-                "Custom integrations"
+                "Purchase requisitions with approval workflow",
+                "Accounts payable aging per supplier",
+                "Supplier delivery scorecards",
+                "Branch-by-branch performance reporting",
+                "Priority support"
             }
         }
     };
