@@ -133,7 +133,7 @@
                                 </td>
                                 <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@r.PartySize</td>
                                 <td class="px-5 py-3 font-medium text-slate-700 dark:text-slate-200">@tableLabel</td>
-                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@r.StartAt.ToLocalTime().ToString("MMM d, h:mm tt")</td>
+                                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">@ReservationPolicy.Window(r.StartAt, ReservationPolicy.EndOf(r.StartAt, r.EndAt))</td>
                                 <td class="px-5 py-3">
                                     <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @StatusBadge(r.Status)">@r.Status</span>
                                 </td>
@@ -200,7 +200,7 @@
                         .ToList();
                     var activeBookings = tableBookings.Where(b => b.Status is "Confirmed" or "Seated").ToList();
                     var hoverText = activeBookings.Count > 0
-                        ? string.Join(" | ", activeBookings.Select(b => $"{b.GuestName} · {b.PartySize} pax · {b.StartAt.ToLocalTime():MMM d, h:mm tt} · {b.Status}"))
+                        ? string.Join(" | ", activeBookings.Select(b => $"{b.GuestName} · {b.PartySize} pax · {ReservationPolicy.Window(b.StartAt, ReservationPolicy.EndOf(b.StartAt, b.EndAt))} · {b.Status}"))
                         : $"Table {t.TableNumber} · no active booking";
                     var hoverJson = System.Text.Json.JsonSerializer.Serialize(
                         tableBookings.Select(b => new
@@ -208,7 +208,7 @@
                             date = b.StartAt.ToLocalTime().ToString("yyyy-MM-dd"),
                             guest = b.GuestName,
                             party = b.PartySize,
-                            time = b.StartAt.ToLocalTime().ToString("MMM d, h:mm tt"),
+                            time = ReservationPolicy.Window(b.StartAt, ReservationPolicy.EndOf(b.StartAt, b.EndAt)),
                             status = b.Status
                         }));
 
@@ -239,20 +239,21 @@
                   class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
                 <div class="border-b border-slate-100 p-5 dark:border-slate-800">
                     <h2 class="text-base font-semibold text-slate-900 dark:text-white">Take a booking</h2>
-                    <p class="text-xs text-slate-400 dark:text-slate-500">The table is held for two hours</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">Pick how long the table is held for</p>
                 </div>
 
                 <div class="space-y-4 p-5">
                     <div>
                         <label for="guestName" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Guest name <span class="text-rose-500">*</span></label>
-                        <input type="text" id="guestName" name="guestName" required maxlength="150" placeholder="e.g. Maria Santos"
+                        <input type="text" id="guestName" name="guestName" required maxlength="150" placeholder="e.g. Maria Santos" data-name-only
                                class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label for="guestPhone" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Phone</label>
-                            <input type="text" id="guestPhone" name="guestPhone" maxlength="50" placeholder="0917…"
+                            <label for="guestPhone" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Phone number <span class="font-normal text-slate-400">(optional)</span></label>
+                            <input type="text" id="guestPhone" name="guestPhone" maxlength="11" inputmode="numeric" autocomplete="tel"
+                                   placeholder="09XXXXXXXXX" data-phone-only
                                    class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
                         </div>
                         <div>
@@ -267,6 +268,18 @@
                         <input type="datetime-local" id="startAt" name="startAt" required min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")"
                                value="@DateTime.Now.AddMinutes(30).ToString("yyyy-MM-ddTHH:mm")"
                                class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                    </div>
+
+                    <div>
+                        <label for="duration" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">How long the table is held for</label>
+                        <select id="duration" name="duration"
+                                class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                            @foreach (var hours in ReservationPolicy.DurationChoices)
+                            {
+                                <option value="@hours" selected="@(hours == 2)">@hours hour@(hours == 1 ? "" : "s")</option>
+                            }
+                        </select>
+                        <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">The next booking may start when this one ends.</p>
                     </div>
 
                     <div>

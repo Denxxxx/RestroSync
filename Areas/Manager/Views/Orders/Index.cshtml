@@ -1,21 +1,12 @@
 @model List<RestroSync.Models.Order>
 @{
-    ViewData["Title"] = "View & manage orders";
+    ViewData["Title"] = "View orders";
     ViewData["ActiveMenu"] = "Orders";
 
     var restaurant = ViewData["Restaurant"] as RestroSync.Models.Restaurant;
     var hasRestaurant = ViewData["HasRestaurant"] is true;
     var statusFilter = ViewData["StatusFilter"]?.ToString() ?? "All";
     var statuses = new[] { "All", "Open", "Preparing", "Ready", "Served", "Paid", "Completed", "Cancelled" };
-
-    (string Next, string Label)? NextStep(string current) => current switch
-    {
-        "Open" => ("Preparing", "Start preparing"),
-        "Preparing" => ("Ready", "Mark ready"),
-        "Ready" => ("Served", "Mark served"),
-        "Served" => ("Paid", "Mark paid"),
-        _ => null
-    };
 }
 
 @await Html.PartialAsync("_Toast")
@@ -32,7 +23,8 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Orders</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@restaurant.RestaurantName · View and manage every order</p>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">@restaurant.RestaurantName · Read-only view of every order on this branch</p>
+        <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Orders move forward at the till (payment) and on the kitchen board.</p>
     </div>
 </div>
 
@@ -50,7 +42,7 @@
         <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
         </span>
-        <input type="text" data-live-search placeholder="Search order #, item, table or staff…"
+        <input type="text" data-live-search placeholder="Search order #, item, table, staff or reference…"
                class="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
     </div>
     <button type="button" data-live-clear
@@ -64,7 +56,6 @@
 <section id="orders-list" class="mt-4 space-y-4">
     @foreach (var o in Model)
     {
-        var isFinal = o.Status is "Paid" or "Completed" or "Cancelled";
         var badge = o.Status switch
         {
             "Paid" or "Completed" => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
@@ -72,8 +63,7 @@
             "Open" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
             _ => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
         };
-        var next = NextStep(o.Status);
-        var searchText = $"{o.OrderNumber} {o.Status} {o.OrderType} {o.Table?.TableNumber} {o.User?.Email} {string.Join(" ", o.Items.Select(i => i.MenuItem.MenuName))}";
+        var searchText = $"{o.OrderNumber} {o.Status} {o.OrderType} {o.CustomerName} {o.Table?.TableNumber} {o.User?.Email} {o.PaymentMethod} {o.PaymentReference} {string.Join(" ", o.Items.Select(i => i.MenuItem.MenuName))}";
         <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
              data-live-row data-search="@searchText">
             <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
@@ -115,32 +105,35 @@
                 </div>
             </div>
 
-            @if (!isFinal)
-            {
-                <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
-                    @if (next is not null)
+            <!-- Payment: how the bill was settled, and the reference the till captured -->
+            @{
+                var paidMethod = string.IsNullOrWhiteSpace(o.PaymentMethod) ? null : o.PaymentMethod;
+                var paidReference = string.IsNullOrWhiteSpace(o.PaymentReference) ? null : o.PaymentReference;
+            }
+            <div class="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 border-t border-slate-100 px-5 py-2.5 text-xs dark:border-slate-800">
+                <span class="text-slate-400 dark:text-slate-500">Payment</span>
+                @if (paidMethod is null)
+                {
+                    <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">Not paid yet</span>
+                }
+                else
+                {
+                    <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">@paidMethod</span>
+                    @if (paidReference is not null)
                     {
-                        <form method="post" asp-area="Manager" asp-controller="Orders" asp-action="SetStatus" asp-route-id="@o.OrderId">
-                            <input type="hidden" name="status" value="@next.Value.Next" />
-                            <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">@next.Value.Label</button>
-                        </form>
+                        <span class="text-slate-400 dark:text-slate-500">ref</span>
+                        <span class="font-mono font-semibold text-slate-700 dark:text-slate-200">@paidReference</span>
                     }
-                    <form method="post" asp-area="Manager" asp-controller="Orders" asp-action="SetStatus" asp-route-id="@o.OrderId"
-                          data-confirm="Cancel order @o.OrderNumber? This cannot be undone." data-confirm-ok="Cancel order">
-                        <input type="hidden" name="status" value="Cancelled" />
-                        <button type="submit" class="rounded-lg border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-500/10">Cancel</button>
-                    </form>
-                </div>
-            }
-            else if (o.Status == "Paid")
-            {
-                <div class="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-slate-800">
-                    <form method="post" asp-area="Manager" asp-controller="Orders" asp-action="SetStatus" asp-route-id="@o.OrderId">
-                        <input type="hidden" name="status" value="Completed" />
-                        <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">Complete order</button>
-                    </form>
-                </div>
-            }
+                    else
+                    {
+                        <span class="text-slate-400 dark:text-slate-500">no reference needed</span>
+                    }
+                    @if (o.PaidAt is DateTime paidAt)
+                    {
+                        <span class="text-slate-400 dark:text-slate-500">· @paidAt.ToLocalTime().ToString("MMM d, h:mm tt")</span>
+                    }
+                }
+            </div>
         </div>
     }
 

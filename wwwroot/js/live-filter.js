@@ -52,6 +52,16 @@
  *    `data-email-check-exclude="<userId>"` ignores one account (the edit dialog has to ignore the
  *    member's own address, otherwise saving them unchanged would look like a duplicate).
  *
+ * 6) Guest details - add `data-name-only` to a name box and `data-phone-only` to a phone box of a
+ *    form that also carries `data-validate`. A name may only use letters, spaces, hyphens and
+ *    apostrophes (a blank one is fine unless the input is `required`); a phone box keeps digits
+ *    only, at most 11 of them, and the field is allowed to stay empty. Both write their verdict into
+ *    the same message span the rest of the validator uses, and block the submit.
+ *
+ * The native browser bubble is deliberately suppressed for `[data-validate]` forms: the same rule is
+ * already spelled out in the message span under the field, and a bubble pinned to the top of the page
+ * ("Please select an item in the list.") told the cashier nothing about which box to fix.
+ *
  * All features are opt-in, so loading this file everywhere is harmless.
  */
 (function () {
@@ -372,9 +382,14 @@
 
         fields.forEach(function (field) {
             ['invalid', 'blur', 'input', 'change'].forEach(function (name) {
-                field.addEventListener(name, function () {
+                field.addEventListener(name, function (event) {
                     if (name === 'input' || name === 'change') touched[field.name] = true;
-                    if (name === 'invalid') attempted = true;
+                    if (name === 'invalid') {
+                        attempted = true;
+                        // Cancel the event so the browser does NOT pop its own tooltip. Submission is
+                        // still blocked - the message span below the field is what the user should read.
+                        if (event) event.preventDefault();
+                    }
                     paint(field);
                 });
             });
@@ -417,6 +432,50 @@
         // Clear every message in the form — a dialog calls this as it opens, so a verdict from the
         // last visit (or from the focus jump into the dialog) does not survive into the next one.
         form.rsFieldClear = clear;
+    }
+
+    /* -------------------------------------------------------------- guest details */
+    // A name is letters (any language) plus the punctuation real names use; a phone number is exactly
+    // 11 digits and always optional. The server enforces the same rules (Services/ContactPolicy.cs) —
+    // these listeners only save the cashier a round trip.
+    var NAME_ONLY = /^[\p{L}][\p{L}\p{M} .'\u2019\-]*$/u;
+    var NAME_RULE = 'A name can only use letters, spaces, hyphens and apostrophes \u2014 '
+        + 'no numbers or special characters.';
+    var PHONE_RULE = 'A phone number must be exactly 11 digits \u2014 numbers only.';
+    var PHONE_DIGITS = 11;
+
+    function initContactRules(form) {
+        Array.prototype.forEach.call(form.querySelectorAll('[data-name-only]'), function (field) {
+            var check = function () {
+                var value = (field.value || '').trim();
+                // Blank is fine here - "required" is the validator's business, not this rule's.
+                field.setCustomValidity(!value || NAME_ONLY.test(value) ? '' : NAME_RULE);
+            };
+
+            ['input', 'change', 'blur'].forEach(function (name) { field.addEventListener(name, check); });
+
+            // Judge the value already in the box too, so a pre-filled (or autofilled) bad name is
+            // refused on the first submit as well.
+            check();
+        });
+
+        Array.prototype.forEach.call(form.querySelectorAll('[data-phone-only]'), function (field) {
+            var judge = function () {
+                var digits = (field.value || '').replace(/\D+/g, '');
+                field.setCustomValidity(digits.length === 0 || digits.length === PHONE_DIGITS ? '' : PHONE_RULE);
+            };
+
+            field.addEventListener('input', function () {
+                // Numbers only, and never more than 11 of them: pasting "0917-123 4567" just works.
+                var digits = (field.value || '').replace(/\D+/g, '').slice(0, PHONE_DIGITS);
+                if (digits !== field.value) field.value = digits;
+                judge();
+            });
+
+            field.addEventListener('blur', judge);
+
+            judge();
+        });
     }
 
     /* ---------------------------------------------------------- password matching */
@@ -571,7 +630,14 @@
 
     function boot() {
         Array.prototype.forEach.call(document.querySelectorAll('[data-live-filter]'), initLiveFilter);
-        Array.prototype.forEach.call(document.querySelectorAll('form[data-validate]'), initFieldValidation);
+
+        // The guest-detail rules are registered BEFORE the field validator on purpose: the validator
+        // paints each field's message as its own listener runs, so the rule has to have set
+        // customValidity by the time that happens (listeners fire in registration order).
+        var forms = Array.prototype.slice.call(document.querySelectorAll('form[data-validate]'));
+        forms.forEach(initContactRules);
+        forms.forEach(initFieldValidation);
+
         Array.prototype.forEach.call(document.querySelectorAll('[data-email-check]'), initEmailCheck);
         Array.prototype.forEach.call(document.querySelectorAll('[data-password-confirm]'), function (field) {
             if (field.form) initPasswordMatch(field.form);

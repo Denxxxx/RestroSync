@@ -84,7 +84,7 @@
                                 @foreach (var r in Model.Reservations)
                                 {
                                     <option value="@r.ReservationId" data-table="@(r.TableId?.ToString() ?? "")" selected="@(Model.ReservationId == r.ReservationId)">
-                                        @r.GuestName · @r.PartySize guest(s) · @r.StartAt.ToLocalTime().ToString("MMM d, h:mm tt") · @r.TableLabel (@r.Status)
+                                        @r.GuestName · @r.PartySize guest(s) · @r.WindowLabel · @r.TableLabel (@r.Status)
                                     </option>
                                 }
                             </select>
@@ -93,7 +93,7 @@
 
                         <div>
                             <label for="customer-name" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Customer name <span class="font-normal text-slate-400">(optional)</span></label>
-                            <input type="text" id="customer-name" name="customerName" maxlength="100" placeholder="e.g. Ana"
+                            <input type="text" id="customer-name" name="customerName" maxlength="100" placeholder="e.g. Ana" data-name-only
                                    class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
                         </div>
 

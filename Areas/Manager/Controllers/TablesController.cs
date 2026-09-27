@@ -109,7 +109,7 @@ public class TablesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddReservation(string guestName, string? guestPhone, int partySize, int tableId, DateTime startAt, string? notes)
+    public async Task<IActionResult> AddReservation(string guestName, string? guestPhone, int partySize, int tableId, DateTime startAt, string? notes, int duration = 2)
     {
         var userId = _tenant.CurrentUserId;
         var restaurant = await ResolveOrNullAsync();
@@ -124,6 +124,20 @@ public class TablesController : Controller
         if (string.IsNullOrWhiteSpace(guestName) || partySize < 1)
         {
             TempData["ErrorMessage"] = "Guest name and a valid party size are required.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Letters-only name, optional 11-digit phone — the same rules the cashier board and the
+        // booking form's own live validation apply (see ContactPolicy).
+        if (ContactPolicy.NameProblem(guestName, required: true) is string nameProblem)
+        {
+            TempData["ErrorMessage"] = nameProblem;
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (ContactPolicy.PhoneProblem(guestPhone) is string phoneProblem)
+        {
+            TempData["ErrorMessage"] = phoneProblem;
             return RedirectToAction(nameof(Index));
         }
 
@@ -142,9 +156,9 @@ public class TablesController : Controller
         }
 
         // Browser sends local wall-clock time; store as UTC to stay consistent with the rest of the app.
-        // A booking occupies the table for two hours.
+        // The table is held for the length of stay the manager picked (two hours by default).
         var startUtc = DateTime.SpecifyKind(startAt, DateTimeKind.Local).ToUniversalTime();
-        var endUtc = startUtc.AddHours(2);
+        var endUtc = startUtc + ReservationPolicy.NormalizeDuration(TimeSpan.FromHours(duration));
 
         // No booking may be taken for a slot that has already started (yesterday's date included).
         if (ReservationPolicy.HasStarted(startUtc, DateTime.UtcNow))
@@ -166,18 +180,32 @@ public class TablesController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // The table must be free for the requested slot. Every booking occupies the table
-        // for two hours, so two bookings clash when one starts inside the other's window.
-        var slotOpensUtc = startUtc.AddHours(-2);
-        var tableTaken = await _db.ReservationTables.AnyAsync(rt =>
-            rt.TableId == table.TableId
-            && rt.Reservation.RestaurantId == restaurant.RestaurantId
-            && (rt.Reservation.Status == "Confirmed" || rt.Reservation.Status == "Seated")
-            && rt.Reservation.StartAt < endUtc
-            && rt.Reservation.StartAt > slotOpensUtc);
-        if (tableTaken)
+        // The table must be free for the requested window. Two bookings clash only when their real
+        // windows overlap — a booking that starts exactly when the previous one ends is fine, which is
+        // what lets a 4pm booking run for three hours and a 7pm booking still be taken.
+        var clashing = (await _db.ReservationTables
+                .Where(rt => rt.TableId == table.TableId
+                             && rt.Reservation.RestaurantId == restaurant.RestaurantId
+                             && (rt.Reservation.Status == "Confirmed" || rt.Reservation.Status == "Seated"))
+                .Select(rt => new
+                {
+                    rt.Reservation.GuestName,
+                    rt.Reservation.StartAt,
+                    rt.Reservation.EndAt
+                })
+                .ToListAsync())
+            .Select(b => new
+            {
+                b.GuestName,
+                Start = b.StartAt,
+                End = ReservationPolicy.EndOf(b.StartAt, b.EndAt)
+            })
+            .FirstOrDefault(b => ReservationPolicy.Overlaps(startUtc, endUtc, b.Start, b.End));
+
+        if (clashing is not null)
         {
-            TempData["ErrorMessage"] = $"{table.TableNumber} is already reserved for that time. Please choose another table or a different time.";
+            TempData["ErrorMessage"] = ReservationPolicy.ClashMessage(
+                table.TableNumber, clashing.GuestName, clashing.Start, clashing.End, startUtc, endUtc);
             return RedirectToAction(nameof(Index));
         }
 
@@ -206,7 +234,8 @@ public class TablesController : Controller
         table.Status = "Reserved";
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = $"Reservation for {guestName} was booked on {table.TableNumber}.";
+        TempData["SuccessMessage"] = $"Reservation for {guestName} was booked on {table.TableNumber} "
+            + $"{ReservationPolicy.Window(startUtc, endUtc)}.";
         return RedirectToAction(nameof(Index));
     }
 

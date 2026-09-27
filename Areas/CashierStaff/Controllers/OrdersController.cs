@@ -140,6 +140,14 @@ public class OrdersController : Controller
         var rid = restaurant.RestaurantId;
         var isTakeaway = string.Equals(orderType, Takeaway, StringComparison.OrdinalIgnoreCase);
 
+        // The customer name is optional at the till, but when it is filled in it must be a name —
+        // letters, spaces, hyphens and apostrophes, never digits or symbols (see ContactPolicy).
+        if (ContactPolicy.NameProblem(customerName, required: false) is string nameProblem)
+        {
+            TempData["ErrorMessage"] = nameProblem;
+            return RedirectToAction(nameof(Create), new { orderType = isTakeaway ? Takeaway : DineIn, reservationId });
+        }
+
         var cart = ParseCart(itemsJson);
         if (cart.Count == 0)
         {
@@ -959,16 +967,22 @@ public class OrdersController : Controller
                 .ToListAsync()
         };
 
-        // Bookings from yesterday onwards that can still take an order.
+        // Bookings that can still take an order: from yesterday onwards AND not already over. A booking
+        // whose own window (its real end time, not a fixed two hours) has passed is no longer offered —
+        // seating a party on it would ignore the length of stay it was taken for.
         var from = DateTime.UtcNow.Date.AddDays(-1);
-        var reservations = await _db.Reservations.AsNoTracking()
-            .Where(r => r.RestaurantId == rid
-                        && (r.Status == "Confirmed" || r.Status == "Seated")
-                        && r.StartAt >= from)
-            .Include(r => r.ReservationTables).ThenInclude(rt => rt.Table)
-            .OrderBy(r => r.StartAt)
+        var utcNow = DateTime.UtcNow;
+        var reservations = (await _db.Reservations.AsNoTracking()
+                .Where(r => r.RestaurantId == rid
+                            && (r.Status == "Confirmed" || r.Status == "Seated")
+                            && r.StartAt >= from)
+                .Include(r => r.ReservationTables).ThenInclude(rt => rt.Table)
+                .OrderBy(r => r.StartAt)
+                .Take(100)
+                .ToListAsync())
+            .Where(r => ReservationPolicy.EndOf(r.StartAt, r.EndAt) >= utcNow)
             .Take(50)
-            .ToListAsync();
+            .ToList();
 
         vm.Reservations = reservations.Select(r => new PosReservationRow
         {
@@ -977,6 +991,7 @@ public class OrdersController : Controller
             GuestPhone = r.GuestPhone,
             PartySize = r.PartySize,
             StartAt = r.StartAt,
+            EndAt = ReservationPolicy.EndOf(r.StartAt, r.EndAt),
             Status = r.Status,
             TableLabel = string.Join(", ", r.ReservationTables.Select(rt => rt.Table?.TableNumber ?? "")),
             TableId = r.ReservationTables.Select(rt => (int?)rt.TableId).FirstOrDefault()

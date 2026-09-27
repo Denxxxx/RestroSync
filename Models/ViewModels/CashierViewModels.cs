@@ -154,11 +154,18 @@ public class PosReservationRow
 
     public DateTime StartAt { get; set; }
 
+    /// <summary>When the table is released again — the booking's own length of stay.</summary>
+    public DateTime EndAt { get; set; }
+
     public string Status { get; set; } = "Confirmed";
 
     public string TableLabel { get; set; } = string.Empty;
 
     public int? TableId { get; set; }
+
+    /// <summary>"Sep 23, 7:00 PM – 10:00 PM" — the window this booking holds its table for.</summary>
+    public string WindowLabel =>
+        $"{StartAt.ToLocalTime():MMM d, h:mm tt} – {EndAt.ToLocalTime():h:mm tt}";
 }
 
 /// <summary>

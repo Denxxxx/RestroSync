@@ -102,7 +102,13 @@
                 <li data-live-row class="flex items-center justify-between gap-3 px-5 py-3">
                     <div class="min-w-0">
                         <p class="font-semibold text-slate-800 dark:text-slate-100">@o.OrderNumber · @o.Items.Sum(i => i.Qty) item(s)</p>
-                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">@o.OrderType · @(o.Table?.TableNumber ?? "Takeaway") · @o.CreatedAt.ToLocalTime().ToString("h:mm tt")</p>
+                        <p class="truncate text-xs text-slate-400 dark:text-slate-500">
+                            @o.OrderType · @(o.Table?.TableNumber ?? "Takeaway") · @o.CreatedAt.ToLocalTime().ToString("h:mm tt")
+                            @if (!string.IsNullOrWhiteSpace(o.PaymentMethod))
+                            {
+                                <span> · @o.PaymentMethod@(string.IsNullOrWhiteSpace(o.PaymentReference) ? "" : $" ({o.PaymentReference})")</span>
+                            }
+                        </p>
                     </div>
                     <div class="flex shrink-0 flex-col items-end gap-1">
                         <p class="font-semibold text-slate-900 dark:text-white">@($"₱{o.Total:N2}")</p>
