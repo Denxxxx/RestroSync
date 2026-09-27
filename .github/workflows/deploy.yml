@@ -1,5 +1,9 @@
 name: Build and Deploy to MonsterASP
 
+# Pipeline: push to main -> restore -> build (Release) -> publish (win-x86) -> check deploy secrets
+# -> deploy to MonsterASP -> apply EF migrations to the production database.
+# NOTE: the deployment also self-migrates on startup, so the migration step is a visible gate, not
+# the only migrator. RestroSync.csproj lives in the repository ROOT — never pass a RestroSync/ prefix.
 on:
   push:
     branches:
