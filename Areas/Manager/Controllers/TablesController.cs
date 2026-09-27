@@ -55,6 +55,16 @@ public class TablesController : Controller
             .Take(30)
             .ToListAsync();
 
+        // A wider set for the floor plan only — last week plus everything ahead — so picking a date
+        // on the floor plan still finds the bookings that hold tables that day.
+        var floorFrom = DateTime.UtcNow.Date.AddDays(-7);
+        ViewData["FloorBookings"] = await _db.Reservations.AsNoTracking()
+            .Where(r => r.RestaurantId == rid && r.Status != "Cancelled" && r.StartAt >= floorFrom)
+            .Include(r => r.ReservationTables).ThenInclude(rt => rt.Table)
+            .OrderBy(r => r.StartAt)
+            .Take(500)
+            .ToListAsync();
+
         ViewData["Tables"] = tables;
         ViewData["Reservations"] = reservations;
         return View();

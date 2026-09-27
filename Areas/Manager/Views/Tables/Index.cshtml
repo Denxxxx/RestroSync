@@ -6,6 +6,8 @@
     var hasRestaurant = ViewData["HasRestaurant"] is true;
     var tables = (List<RestroSync.Models.RestaurantTable>?)ViewData["Tables"] ?? new List<RestroSync.Models.RestaurantTable>();
     var reservations = (List<RestroSync.Models.Reservation>?)ViewData["Reservations"] ?? new List<RestroSync.Models.Reservation>();
+    // Wider booking set used only by the floor plan, so picking a date still finds its bookings.
+    var floorBookings = (List<RestroSync.Models.Reservation>?)ViewData["FloorBookings"] ?? reservations;
 
     string TableBadge(string status) => status switch
     {
@@ -13,6 +15,13 @@
         "Occupied" => "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400",
         "Reserved" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
         _ => "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+    };
+
+    string TableIcon(string status) => status switch
+    {
+        "Available" => "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400",
+        "Occupied" => "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400",
+        _ => "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
     };
 }
 
@@ -37,7 +46,7 @@
 <!-- Quick forms -->
 <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
     <!-- New reservation -->
-    <form method="post" asp-area="Manager" asp-controller="Tables" asp-action="AddReservation"
+    <form method="post" asp-area="Manager" asp-controller="Tables" asp-action="AddReservation" data-validate
           class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
         <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">New reservation</h2>
         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -50,16 +59,19 @@
                        class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
             </div>
             <div>
-                <input name="partySize" type="number" min="1" value="2" placeholder="Party size"
+                <label for="partySize" class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Party size — how many guests are coming</label>
+                <input id="partySize" name="partySize" type="number" min="1" value="2"
                        class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
             </div>
             <div>
-                <select name="tableId" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                <select id="tableId" name="tableId" required class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                     @foreach (var t in tables.Where(t => t.Status != "Occupied"))
                     {
-                        <option value="@t.TableId">@t.TableNumber · seats @t.Capacity · @t.Status</option>
+                        <option value="@t.TableId" data-capacity="@t.Capacity">@t.TableNumber · seats @t.Capacity · @t.Status</option>
                     }
                 </select>
+                @* Filled by the page script the moment the chosen table cannot seat the party. *@
+                <span data-field-error="tableId" class="mt-1 hidden text-xs font-medium text-rose-600 dark:text-rose-400"></span>
             </div>
             <div>
                 <input name="startAt" type="datetime-local" required
@@ -97,18 +109,53 @@
 
 <!-- Floor plan -->
 <div class="mt-6">
-    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Floor plan</h2>
-    <p class="text-xs text-slate-400 dark:text-slate-500">@tables.Count(t => t.Status == "Available") available · @tables.Count(t => t.Status == "Occupied") occupied · @tables.Count(t => t.Status == "Reserved") reserved</p>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Floor plan</h2>
+            <p class="text-xs text-slate-400 dark:text-slate-500">
+                <span data-table-count="Available">@tables.Count(t => t.Status == "Available")</span> available ·
+                <span data-table-count="Occupied">@tables.Count(t => t.Status == "Occupied")</span> occupied ·
+                <span data-table-count="Reserved">@tables.Count(t => t.Status == "Reserved")</span> reserved
+            </p>
+        </div>
+        <div>
+            <label for="floor-date" class="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Show the floor plan for a date</label>
+            <input id="floor-date" type="date" aria-label="Show the floor plan for a date"
+                   class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+        </div>
+    </div>
+    <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">Leave the date empty to see the live floor. Pick a date to see which tables are held that day, and hover a table to see who booked it.</p>
     <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         @foreach (var t in tables)
         {
-            <div class="rounded-xl border border-slate-200 bg-white p-4 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
-                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full @(t.Status == "Available" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400" : t.Status == "Occupied" ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400" : "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400")">
+            var tableBookings = floorBookings
+                .Where(r => r.ReservationTables.Any(rt => rt.TableId == t.TableId))
+                .OrderBy(r => r.StartAt)
+                .ToList();
+            var activeBookings = tableBookings.Where(b => b.Status is "Confirmed" or "Seated").ToList();
+            var hoverText = activeBookings.Count > 0
+                ? string.Join(" | ", activeBookings.Select(b => $"{b.GuestName} · {b.PartySize} pax · {b.StartAt.ToLocalTime():MMM d, h:mm tt} · {b.Status}"))
+                : $"Table {t.TableNumber} · no active booking";
+            var hoverJson = System.Text.Json.JsonSerializer.Serialize(
+                tableBookings.Select(b => new
+                {
+                    date = b.StartAt.ToLocalTime().ToString("yyyy-MM-dd"),
+                    guest = b.GuestName,
+                    party = b.PartySize,
+                    time = b.StartAt.ToLocalTime().ToString("MMM d, h:mm tt"),
+                    status = b.Status
+                }));
+
+            <div class="rounded-xl border border-slate-200 bg-white p-4 text-center shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+                 data-tooltip="@hoverText" aria-label="@hoverText"
+                 data-table-number="@t.TableNumber" data-bookings="@hoverJson" data-default-status="@t.Status">
+                <div data-table-icon class="mx-auto flex h-12 w-12 items-center justify-center rounded-full @TableIcon(t.Status)">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-6 w-6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" /></svg>
                 </div>
                 <p class="mt-3 font-bold text-slate-900 dark:text-white">@t.TableNumber</p>
                 <p class="text-xs text-slate-400">Seats @t.Capacity</p>
-                <span class="mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @TableBadge(t.Status)">@t.Status</span>
+                <span data-table-status class="mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @TableBadge(t.Status)">@t.Status</span>
+                <p data-table-guest class="mt-1 truncate text-xs font-semibold text-slate-500 dark:text-slate-400">@(activeBookings.Count > 0 ? activeBookings[0].GuestName : "")</p>
             </div>
         }
         @if (tables.Count == 0)
@@ -216,3 +263,138 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+
+            /* ---- Party size must fit the chosen table: checked live, not on submit ---- */
+            var form = document.querySelector('form[data-validate]');
+            if (form) {
+                var tableSelect = form.querySelector('#tableId');
+                var party = form.querySelector('#partySize');
+
+                var check = function () {
+                    if (!tableSelect) { return; }
+
+                    var option = tableSelect.options[tableSelect.selectedIndex];
+                    var capacity = option ? parseInt(option.getAttribute('data-capacity') || '', 10) : NaN;
+                    var size = party ? parseInt(party.value, 10) : NaN;
+                    var message = '';
+
+                    if (!isNaN(capacity) && !isNaN(size) && size > capacity) {
+                        var name = (option.textContent || '').split('·')[0].trim();
+                        message = name + ' seats only ' + capacity + ', so a party of ' + size
+                            + ' is too large. Pick a bigger table.';
+                    }
+
+                    // Blocks the submit too, so the same rule can never be smuggled past the browser.
+                    tableSelect.setCustomValidity(message);
+
+                    if (!form.rsFieldError) { return; }
+
+                    if (message) {
+                        form.rsFieldError(tableSelect, message);
+                    } else {
+                        form.rsFieldError(tableSelect, '');
+                        if (form.rsFieldRepaint) { form.rsFieldRepaint(tableSelect); }
+                    }
+                };
+
+                if (tableSelect) { tableSelect.addEventListener('change', check); }
+                if (party) { party.addEventListener('input', check); }
+
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', check);
+                } else {
+                    check();
+                }
+            }
+
+            /* ---- Floor plan: status of the chosen date + hover shows who holds the table ---- */
+            var STATUS_CLASS = {
+                Available: {
+                    icon: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+                    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                },
+                Occupied: {
+                    icon: 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400',
+                    badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
+                },
+                Reserved: {
+                    icon: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400',
+                    badge: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+                }
+            };
+            var ICON_BASE = 'mx-auto flex h-12 w-12 items-center justify-center rounded-full';
+            var BADGE_BASE = 'mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold';
+
+            var tiles = Array.prototype.map.call(document.querySelectorAll('[data-bookings]'), function (tile) {
+                var bookings;
+                try {
+                    bookings = JSON.parse(tile.getAttribute('data-bookings') || '[]');
+                } catch (e) {
+                    bookings = [];
+                }
+                return { tile: tile, bookings: bookings };
+            });
+
+            var dateBox = document.getElementById('floor-date');
+            var counters = Array.prototype.slice.call(document.querySelectorAll('[data-table-count]'));
+
+            var paint = function () {
+                var wanted = dateBox ? dateBox.value : '';
+                var tally = { Available: 0, Occupied: 0, Reserved: 0 };
+
+                tiles.forEach(function (entry) {
+                    var tile = entry.tile;
+                    var number = tile.getAttribute('data-table-number');
+
+                    // No date chosen - the floor shows the live status the server resolved.
+                    var relevant = wanted
+                        ? entry.bookings.filter(function (b) { return b.date === wanted; })
+                        : entry.bookings.filter(function (b) { return b.status === 'Confirmed' || b.status === 'Seated'; });
+
+                    var status = wanted
+                        ? (relevant.some(function (b) { return b.status === 'Seated'; }) ? 'Occupied'
+                            : relevant.length > 0 ? 'Reserved' : 'Available')
+                        : (tile.getAttribute('data-default-status') || 'Available');
+
+                    tally[status]++;
+
+                    var style = STATUS_CLASS[status] || STATUS_CLASS.Available;
+                    var icon = tile.querySelector('[data-table-icon]');
+                    var badge = tile.querySelector('[data-table-status]');
+                    var guestLine = tile.querySelector('[data-table-guest]');
+
+                    if (icon) { icon.className = ICON_BASE + ' ' + style.icon; }
+                    if (badge) { badge.className = BADGE_BASE + ' ' + style.badge; badge.textContent = status; }
+                    if (guestLine) { guestLine.textContent = relevant.length > 0 ? relevant[0].guest : ''; }
+
+                    var label = relevant.length > 0
+                        ? relevant.map(function (b) {
+                            return b.guest + ' · ' + b.party + ' pax · ' + b.time + ' · ' + b.status;
+                        }).join(' | ')
+                        : (wanted
+                            ? 'Available on ' + wanted + ' — no booking for table ' + number
+                            : 'Table ' + number + ' · no active booking');
+
+                    tile.setAttribute('data-tooltip', label);
+                    tile.setAttribute('aria-label', label);
+                });
+
+                counters.forEach(function (node) {
+                    node.textContent = tally[node.getAttribute('data-table-count')] || 0;
+                });
+            };
+
+            if (dateBox) {
+                dateBox.addEventListener('change', paint);
+                dateBox.addEventListener('input', paint);
+            }
+
+            paint();
+        })();
+    </script>
+}

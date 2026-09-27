@@ -124,12 +124,13 @@
 
 <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
     <!-- Top items -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-700/60 dark:bg-slate-800/60">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-700/60 dark:bg-slate-800/60"
+         data-live-filter data-target="#top-items-table" data-live-pager-always="true">
         <div class="border-b border-slate-100 p-5 dark:border-slate-800">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">Top selling items</h2>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+            <table id="top-items-table" class="w-full text-left text-sm">
                 <thead>
                     <tr class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
                         <th class="px-5 py-3 font-semibold">Item</th>
@@ -141,7 +142,7 @@
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                     @foreach (var item in Model.TopItems)
                     {
-                        <tr>
+                        <tr data-live-row>
                             <td class="px-5 py-3 font-medium text-slate-800 dark:text-slate-100">@item.Name</td>
                             <td class="px-5 py-3 text-slate-500 dark:text-slate-400">@item.CategoryName</td>
                             <td class="px-5 py-3 text-right text-slate-600 dark:text-slate-300">@item.QtySold</td>
@@ -155,6 +156,7 @@
                 </tbody>
             </table>
         </div>
+        @await Html.PartialAsync("_TablePager", 10)
     </div>
 
     <!-- Breakdowns -->

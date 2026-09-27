@@ -52,17 +52,21 @@
 
 <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
     <!-- Upcoming reservations -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
-         data-live-filter data-target="#dash-reservations">
-        <div class="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
+    <div class="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60"
+         data-live-filter data-target="#dash-reservations" data-live-pager-always="true">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 dark:border-slate-800">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">Upcoming reservations</h2>
-            <a asp-area="Manager" asp-controller="Tables" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Manage →</a>
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="date" data-live-field="date" aria-label="Filter by booking date"
+                       class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
+                <a asp-area="Manager" asp-controller="Tables" asp-action="Index" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300">Manage →</a>
+            </div>
         </div>
-        <ul id="dash-reservations" class="divide-y divide-slate-100 dark:divide-slate-800">
+        <ul id="dash-reservations" class="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
             @foreach (var r in upcoming)
             {
                 var tableLabel = r.ReservationTables.Count == 0 ? "No table" : string.Join(", ", r.ReservationTables.Select(t => t.Table.TableNumber));
-                <li data-live-row class="flex items-center justify-between gap-3 px-5 py-3">
+                <li data-live-row data-date="@r.StartAt.ToString("yyyy-MM-dd")" class="flex items-center justify-between gap-3 px-5 py-3">
                     <div class="min-w-0">
                         <p class="font-semibold text-slate-800 dark:text-slate-100">@r.GuestName <span class="font-normal text-slate-400">· @r.PartySize pax</span></p>
                         <p class="truncate text-xs text-slate-400 dark:text-slate-500">@r.StartAt.ToString("MMM d, h:mm tt") · @tableLabel</p>
@@ -74,6 +78,7 @@
             {
                 <li class="px-5 py-8 text-center text-sm text-slate-400">No upcoming reservations.</li>
             }
+            <li data-live-empty class="hidden px-5 py-8 text-center text-sm text-slate-400">No reservations on that date.</li>
         </ul>
         @await Html.PartialAsync("_TablePager", 8)
     </div>

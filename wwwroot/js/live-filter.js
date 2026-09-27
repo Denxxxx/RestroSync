@@ -5,6 +5,8 @@
  *
  *      <div data-live-filter data-target="#my-table">      <- toolbar wrapper
  *          <input data-live-search />                      <- free-text over data-search
+ *          <input data-live-search data-live-delay="300" /> <- optional: only filter once
+ *                                                             typing pauses for 300 ms
  *          <select data-live-field="role">…</select>       <- matches row[data-role]
  *          <button type="button" data-live-clear>Clear</button>
  *          <span data-live-count></span>                   <- filled with "shown of total"
@@ -261,7 +263,19 @@
             });
         }
 
-        if (search) search.addEventListener('input', function () { apply(true); });
+        if (search) {
+            // data-live-delay="300" waits for a pause in typing before filtering; without it the
+            // list narrows on every keystroke (the default everywhere else).
+            var delay = parseInt(search.getAttribute('data-live-delay') || '', 10) || 0;
+            var timer = null;
+
+            search.addEventListener('input', function () {
+                if (delay <= 0) { apply(true); return; }
+
+                window.clearTimeout(timer);
+                timer = window.setTimeout(function () { apply(true); }, delay);
+            });
+        }
         fields.forEach(function (field) { field.addEventListener('change', function () { apply(true); }); });
 
         if (clear) {
