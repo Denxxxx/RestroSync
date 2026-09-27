@@ -76,9 +76,12 @@ jobs:
       - name: Install EF Core tools
         run: |
           dotnet new tool-manifest --force
-          dotnet tool install dotnet-ef
+          dotnet tool install dotnet-ef --version 9.0.19
 
+      # RestroSync.csproj lives in the repository ROOT (not in a RestroSync/ sub-folder), and the
+      # EF tool must match the pinned Microsoft.EntityFrameworkCore.Design version (9.0.19) — the
+      # 10.x tool cannot talk to an EF Core 9 project.
       - name: Apply EF migrations to production
-        run: dotnet tool run dotnet-ef database update --project ./RestroSync/RestroSync.csproj
+        run: dotnet tool run dotnet-ef database update --project ./RestroSync.csproj
         env:
           ConnectionStrings__DefaultConnection: ${{ secrets.PROD_CONNECTION_STRING }}
