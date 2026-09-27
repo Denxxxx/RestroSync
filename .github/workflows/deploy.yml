@@ -72,3 +72,8 @@ jobs:
           server-username: ${{ secrets.SERVER_USERNAME }}
           server-password: ${{ secrets.SERVER_PASSWORD }}
           target-delete: true
+
+      - name: Apply EF migrations to production
+        run: dotnet ef database update
+        env:
+          ConnectionStrings__DefaultConnection: ${{ secrets.PROD_CONNECTION_STRING }}

@@ -143,12 +143,6 @@ namespace RestroSync.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
 
-                    b.Property<int>("ParLevel")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("PreferredSupplierId")
-                        .HasColumnType("int");
-
                     b.Property<int>("ReorderLvl")
                         .HasColumnType("int");
 
@@ -169,8 +163,6 @@ namespace RestroSync.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("InventoryId");
-
-                    b.HasIndex("PreferredSupplierId");
 
                     b.HasIndex("RestaurantId");
 
@@ -328,109 +320,6 @@ namespace RestroSync.Migrations
                     b.HasIndex("RestaurantId", "InventoryId", "CreatedAt");
 
                     b.ToTable("inventory_movements", (string)null);
-                });
-
-            modelBuilder.Entity("RestroSync.Models.InventoryTransfer", b =>
-                {
-                    b.Property<int>("TransferId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("TransferId"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("DispatchedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("FromRestaurantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
-
-                    b.Property<int>("OrgId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("ReceivedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int?>("ReceivedByUserId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RequestedByUserId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<int>("ToRestaurantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("TransferNumber")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
-
-                    b.HasKey("TransferId");
-
-                    b.HasIndex("FromRestaurantId");
-
-                    b.HasIndex("ReceivedByUserId");
-
-                    b.HasIndex("RequestedByUserId");
-
-                    b.HasIndex("ToRestaurantId");
-
-                    b.HasIndex("TransferNumber");
-
-                    b.HasIndex("OrgId", "Status");
-
-                    b.ToTable("inventory_transfers", (string)null);
-                });
-
-            modelBuilder.Entity("RestroSync.Models.InventoryTransferItem", b =>
-                {
-                    b.Property<int>("TransferItemId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("TransferItemId"));
-
-                    b.Property<DateTime?>("ExpDate")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("InventoryId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
-
-                    b.Property<int>("Qty")
-                        .HasColumnType("int");
-
-                    b.Property<int>("QtyReceived")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TransferId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("UnitCost")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.HasKey("TransferItemId");
-
-                    b.HasIndex("InventoryId");
-
-                    b.HasIndex("TransferId");
-
-                    b.ToTable("inventory_transfer_items", (string)null);
                 });
 
             modelBuilder.Entity("RestroSync.Models.Invoice", b =>
@@ -991,16 +880,6 @@ namespace RestroSync.Migrations
                     b.Property<int?>("ApprovedByUserId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("ClosedShortAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("ClosedShortReason")
-                        .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
-
-                    b.Property<DateTime?>("ExpectedDeliveryDate")
-                        .HasColumnType("datetime(6)");
-
                     b.Property<DateTime>("PurchaseDate")
                         .HasColumnType("datetime(6)");
 
@@ -1089,95 +968,6 @@ namespace RestroSync.Migrations
                     b.HasIndex("RestaurantId");
 
                     b.ToTable("purchase_items", (string)null);
-                });
-
-            modelBuilder.Entity("RestroSync.Models.PurchaseRequest", b =>
-                {
-                    b.Property<int>("RequestId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("RequestId"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("DecidedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int?>("DecidedByUserId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("DecisionNote")
-                        .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
-
-                    b.Property<int?>("PurchaseId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("RequestNumber")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
-
-                    b.Property<int>("RequestedByUserId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RestaurantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
-
-                    b.HasKey("RequestId");
-
-                    b.HasIndex("DecidedByUserId");
-
-                    b.HasIndex("PurchaseId");
-
-                    b.HasIndex("RequestNumber");
-
-                    b.HasIndex("RequestedByUserId");
-
-                    b.HasIndex("RestaurantId", "Status");
-
-                    b.ToTable("purchase_requests", (string)null);
-                });
-
-            modelBuilder.Entity("RestroSync.Models.PurchaseRequestItem", b =>
-                {
-                    b.Property<int>("RequestItemId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("RequestItemId"));
-
-                    b.Property<int>("InventoryId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
-
-                    b.Property<int>("Qty")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RequestId")
-                        .HasColumnType("int");
-
-                    b.HasKey("RequestItemId");
-
-                    b.HasIndex("InventoryId");
-
-                    b.HasIndex("RequestId");
-
-                    b.ToTable("purchase_request_items", (string)null);
                 });
 
             modelBuilder.Entity("RestroSync.Models.PurchaseReturn", b =>
@@ -1386,13 +1176,6 @@ namespace RestroSync.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("ReceivingId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("RejectReason")
-                        .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
-
-                    b.Property<int>("RejectedQty")
                         .HasColumnType("int");
 
                     b.Property<int>("RestaurantId")
@@ -1792,10 +1575,6 @@ namespace RestroSync.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("DeliverySchedule")
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
-
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
@@ -1823,154 +1602,13 @@ namespace RestroSync.Migrations
                     b.ToTable("suppliers", (string)null);
                 });
 
-            modelBuilder.Entity("RestroSync.Models.SupplierInvoice", b =>
-                {
-                    b.Property<int>("SupplierInvoiceId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("SupplierInvoiceId"));
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<decimal>("AmountPaid")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime?>("DueDate")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime>("InvoiceDate")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("InvoiceNumber")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
-
-                    b.Property<DateTime?>("PaidAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("PaymentTermDays")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("PurchaseId")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("ReceivingId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RestaurantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<int>("SupplierId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasKey("SupplierInvoiceId");
-
-                    b.HasIndex("DueDate");
-
-                    b.HasIndex("InvoiceNumber");
-
-                    b.HasIndex("PurchaseId");
-
-                    b.HasIndex("ReceivingId");
-
-                    b.HasIndex("SupplierId");
-
-                    b.HasIndex("RestaurantId", "Status");
-
-                    b.ToTable("supplier_invoices", (string)null);
-                });
-
-            modelBuilder.Entity("RestroSync.Models.SupplierPrice", b =>
-                {
-                    b.Property<int>("SupplierPriceId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("SupplierPriceId"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("InventoryId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("LeadTimeDays")
-                        .HasColumnType("int");
-
-                    b.Property<int>("MinOrderQty")
-                        .HasColumnType("int");
-
-                    b.Property<string>("PackUnit")
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<int>("RestaurantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
-
-                    b.Property<int>("SupplierId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("UnitCost")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<int>("UnitsPerPack")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasKey("SupplierPriceId");
-
-                    b.HasIndex("InventoryId");
-
-                    b.HasIndex("RestaurantId");
-
-                    b.HasIndex("SupplierId", "InventoryId")
-                        .IsUnique();
-
-                    b.ToTable("supplier_prices", (string)null);
-                });
-
             modelBuilder.Entity("RestroSync.Models.Inventory", b =>
                 {
-                    b.HasOne("RestroSync.Models.Supplier", "PreferredSupplier")
-                        .WithMany()
-                        .HasForeignKey("PreferredSupplierId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
                         .WithMany("InventoryItems")
                         .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("PreferredSupplier");
 
                     b.Navigation("Restaurant");
                 });
@@ -2053,59 +1691,6 @@ namespace RestroSync.Migrations
                     b.Navigation("Restaurant");
 
                     b.Navigation("User");
-                });
-
-            modelBuilder.Entity("RestroSync.Models.InventoryTransfer", b =>
-                {
-                    b.HasOne("RestroSync.Models.Restaurant", "FromRestaurant")
-                        .WithMany()
-                        .HasForeignKey("FromRestaurantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.ApplicationUser", "ReceivedBy")
-                        .WithMany()
-                        .HasForeignKey("ReceivedByUserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("RestroSync.Models.ApplicationUser", "RequestedBy")
-                        .WithMany()
-                        .HasForeignKey("RequestedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.Restaurant", "ToRestaurant")
-                        .WithMany()
-                        .HasForeignKey("ToRestaurantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("FromRestaurant");
-
-                    b.Navigation("ReceivedBy");
-
-                    b.Navigation("RequestedBy");
-
-                    b.Navigation("ToRestaurant");
-                });
-
-            modelBuilder.Entity("RestroSync.Models.InventoryTransferItem", b =>
-                {
-                    b.HasOne("RestroSync.Models.Inventory", "Inventory")
-                        .WithMany()
-                        .HasForeignKey("InventoryId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.InventoryTransfer", "Transfer")
-                        .WithMany("Items")
-                        .HasForeignKey("TransferId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Inventory");
-
-                    b.Navigation("Transfer");
                 });
 
             modelBuilder.Entity("RestroSync.Models.Invoice", b =>
@@ -2350,58 +1935,6 @@ namespace RestroSync.Migrations
                     b.Navigation("Purchase");
 
                     b.Navigation("Restaurant");
-                });
-
-            modelBuilder.Entity("RestroSync.Models.PurchaseRequest", b =>
-                {
-                    b.HasOne("RestroSync.Models.ApplicationUser", "DecidedBy")
-                        .WithMany()
-                        .HasForeignKey("DecidedByUserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("RestroSync.Models.Purchase", "Purchase")
-                        .WithMany()
-                        .HasForeignKey("PurchaseId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("RestroSync.Models.ApplicationUser", "RequestedBy")
-                        .WithMany()
-                        .HasForeignKey("RequestedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
-                        .WithMany()
-                        .HasForeignKey("RestaurantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("DecidedBy");
-
-                    b.Navigation("Purchase");
-
-                    b.Navigation("RequestedBy");
-
-                    b.Navigation("Restaurant");
-                });
-
-            modelBuilder.Entity("RestroSync.Models.PurchaseRequestItem", b =>
-                {
-                    b.HasOne("RestroSync.Models.Inventory", "Inventory")
-                        .WithMany("RequestItems")
-                        .HasForeignKey("InventoryId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.PurchaseRequest", "Request")
-                        .WithMany("Items")
-                        .HasForeignKey("RequestId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Inventory");
-
-                    b.Navigation("Request");
                 });
 
             modelBuilder.Entity("RestroSync.Models.PurchaseReturn", b =>
@@ -2698,66 +2231,6 @@ namespace RestroSync.Migrations
                     b.Navigation("Restaurant");
                 });
 
-            modelBuilder.Entity("RestroSync.Models.SupplierInvoice", b =>
-                {
-                    b.HasOne("RestroSync.Models.Purchase", "Purchase")
-                        .WithMany("Invoices")
-                        .HasForeignKey("PurchaseId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("RestroSync.Models.Receiving", "Receiving")
-                        .WithMany("Invoices")
-                        .HasForeignKey("ReceivingId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
-                        .WithMany()
-                        .HasForeignKey("RestaurantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.Supplier", "Supplier")
-                        .WithMany("Invoices")
-                        .HasForeignKey("SupplierId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Purchase");
-
-                    b.Navigation("Receiving");
-
-                    b.Navigation("Restaurant");
-
-                    b.Navigation("Supplier");
-                });
-
-            modelBuilder.Entity("RestroSync.Models.SupplierPrice", b =>
-                {
-                    b.HasOne("RestroSync.Models.Inventory", "Inventory")
-                        .WithMany("Prices")
-                        .HasForeignKey("InventoryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
-                        .WithMany()
-                        .HasForeignKey("RestaurantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("RestroSync.Models.Supplier", "Supplier")
-                        .WithMany("Prices")
-                        .HasForeignKey("SupplierId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Inventory");
-
-                    b.Navigation("Restaurant");
-
-                    b.Navigation("Supplier");
-                });
-
             modelBuilder.Entity("RestroSync.Models.ApplicationUser", b =>
                 {
                     b.Navigation("OrganizationMembers");
@@ -2778,11 +2251,7 @@ namespace RestroSync.Migrations
 
                     b.Navigation("MenuIngredients");
 
-                    b.Navigation("Prices");
-
                     b.Navigation("PurchaseItems");
-
-                    b.Navigation("RequestItems");
 
                     b.Navigation("ReturnItems");
                 });
@@ -2792,11 +2261,6 @@ namespace RestroSync.Migrations
                     b.Navigation("Movements");
 
                     b.Navigation("ReturnItems");
-                });
-
-            modelBuilder.Entity("RestroSync.Models.InventoryTransfer", b =>
-                {
-                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("RestroSync.Models.Invoice", b =>
@@ -2827,8 +2291,6 @@ namespace RestroSync.Migrations
 
             modelBuilder.Entity("RestroSync.Models.Purchase", b =>
                 {
-                    b.Navigation("Invoices");
-
                     b.Navigation("Items");
 
                     b.Navigation("Receivings");
@@ -2843,11 +2305,6 @@ namespace RestroSync.Migrations
                     b.Navigation("ReturnItems");
                 });
 
-            modelBuilder.Entity("RestroSync.Models.PurchaseRequest", b =>
-                {
-                    b.Navigation("Items");
-                });
-
             modelBuilder.Entity("RestroSync.Models.PurchaseReturn", b =>
                 {
                     b.Navigation("Items");
@@ -2855,8 +2312,6 @@ namespace RestroSync.Migrations
 
             modelBuilder.Entity("RestroSync.Models.Receiving", b =>
                 {
-                    b.Navigation("Invoices");
-
                     b.Navigation("Items");
                 });
 
@@ -2927,10 +2382,6 @@ namespace RestroSync.Migrations
 
             modelBuilder.Entity("RestroSync.Models.Supplier", b =>
                 {
-                    b.Navigation("Invoices");
-
-                    b.Navigation("Prices");
-
                     b.Navigation("PurchaseReturns");
 
                     b.Navigation("Purchases");
