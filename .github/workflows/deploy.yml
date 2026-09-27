@@ -1,9 +1,8 @@
 name: Build and Deploy to MonsterASP
 
 # Pipeline: push to main -> restore -> build (Release) -> publish (win-x86) -> check deploy secrets
-# -> deploy to MonsterASP -> apply EF migrations to the production database.
-# NOTE: the deployment also self-migrates on startup, so the migration step is a visible gate, not
-# the only migrator. RestroSync.csproj lives in the repository ROOT — never pass a RestroSync/ prefix.
+# -> deploy to MonsterASP. Database migrations are applied by the app when it starts up — see the
+# note at the end of this file for why there is no `dotnet ef` step here.
 on:
   push:
     branches:
@@ -77,15 +76,23 @@ jobs:
           server-password: ${{ secrets.SERVER_PASSWORD }}
           target-delete: true
 
-      - name: Install EF Core tools
-        run: |
-          dotnet new tool-manifest --force
-          dotnet tool install dotnet-ef --version 9.0.19
-
-      # RestroSync.csproj lives in the repository ROOT (not in a RestroSync/ sub-folder), and the
-      # EF tool must match the pinned Microsoft.EntityFrameworkCore.Design version (9.0.19) — the
-      # 10.x tool cannot talk to an EF Core 9 project.
-      - name: Apply EF migrations to production
-        run: dotnet tool run dotnet-ef database update --project ./RestroSync.csproj
-        env:
-          ConnectionStrings__DefaultConnection: ${{ secrets.PROD_CONNECTION_STRING }}
+      # ---------------------------------------------------------------------------------------------
+      # Migrations are applied BY THE APP ITSELF on startup — Program.cs does
+      #     db.Database.Migrate();
+      #     await DbInitializer.InitializeAsync(...);
+      # before it starts serving, so a deploy always brings the production schema up to date.
+      #
+      # Do NOT add a `dotnet ef database update` step here. The MonsterASP MySQL server is only
+      # reachable from the web host, so EF running on a GitHub runner cannot connect to it and the
+      # step fails with:
+      #     The exception 'Connect Timeout expired.' was thrown while attempting to find
+      #     'DbContext' types.
+      # EF also needs that connection just to DISCOVER the DbContext (Program.cs registers the
+      # context with ServerVersion.AutoDetect, which opens a connection at DI time).
+      #
+      # If you ever really need CI-side migrations: grant the database remote access in the
+      # MonsterASP panel, point PROD_CONNECTION_STRING at the EXTERNAL host, then re-add
+      #     dotnet new tool-manifest --force
+      #     dotnet tool install dotnet-ef --version 9.0.19   # must match EntityFrameworkCore.Design
+      #     dotnet tool run dotnet-ef database update --project ./RestroSync.csproj
+      # ---------------------------------------------------------------------------------------------
