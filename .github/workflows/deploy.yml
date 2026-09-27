@@ -73,7 +73,12 @@ jobs:
           server-password: ${{ secrets.SERVER_PASSWORD }}
           target-delete: true
 
+      - name: Install EF Core tools
+        run: |
+          dotnet new tool-manifest --force
+          dotnet tool install dotnet-ef
+
       - name: Apply EF migrations to production
-        run: dotnet ef database update
+        run: dotnet tool run dotnet-ef database update --project ./RestroSync/RestroSync.csproj
         env:
           ConnectionStrings__DefaultConnection: ${{ secrets.PROD_CONNECTION_STRING }}
