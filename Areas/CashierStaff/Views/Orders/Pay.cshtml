@@ -70,13 +70,17 @@
                 </div>
                 <div class="flex items-center justify-between text-sm">
                     <span class="text-slate-500 dark:text-slate-400">
-                        @if (order.Promotion is null)
+                        @if (order.Promotion is not null)
                         {
-                            <span>Discount</span>
+                            <span>Promotion · @order.Promotion.PromotionName</span>
+                        }
+                        else if (order.PointsRedeemed > 0)
+                        {
+                            <span>Loyalty · @order.PointsRedeemed point(s)</span>
                         }
                         else
                         {
-                            <span>Promotion · @order.Promotion.PromotionName</span>
+                            <span>Discount</span>
                         }
                     </span>
                     <span class="font-semibold text-slate-800 dark:text-slate-100">−@($"₱{order.Discount:N2}")</span>
@@ -91,6 +95,31 @@
                 </div>
             </div>
         </div>
+
+        <!-- Loyalty: what the guest's card is doing on this bill -->
+        @if (Model.Loyalty is not null)
+        {
+            <div class="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700/60 dark:bg-slate-800/60">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Loyalty · @Model.Loyalty.CustomerName</h2>
+                    <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        @Model.Loyalty.Balance point(s) · @($"₱{Model.Loyalty.BalanceValue:N2}")
+                    </span>
+                </div>
+
+                @if (Model.Loyalty.PointsRedeemed > 0)
+                {
+                    <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                        Redeeming @Model.Loyalty.PointsRedeemed point(s) for −@($"₱{Model.Loyalty.RedeemedValue:N2}")
+                    </p>
+                }
+
+                <p class="mt-3 text-xs text-slate-400 dark:text-slate-500">
+                    @LoyaltyPolicy.Explain · this bill earns @Model.Loyalty.PointsToEarn point(s) once it is paid.
+                    Redeem or change points on the bill page before taking payment.
+                </p>
+            </div>
+        }
 
         <!-- Offers the guest can still avail before paying -->
         @if (Model.EligiblePromotions.Count > 0)

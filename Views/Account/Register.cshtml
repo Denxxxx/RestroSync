@@ -15,7 +15,7 @@
     <div class="mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8">
         <div class="mb-8 text-center">
             <h1 class="text-3xl font-bold tracking-tight text-slate-900">Create your account</h1>
-            <p class="mt-2 text-slate-500">You'll pay securely with Stripe, then sign in and set up your branches.</p>
+            <p class="mt-2 text-slate-500">Confirm your email with a 6-digit code, pay securely with Stripe, then sign in and set up your branches.</p>
         </div>
 
         <div class="grid overflow-hidden rounded-2xl bg-white shadow-sm lg:grid-cols-5">
@@ -126,7 +126,8 @@
 
                     <p class="rounded-lg bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500">
                         By creating an account you agree to RestroSync's Terms of Service and Privacy Policy.
-                        You'll be taken to Stripe's secure checkout to complete your payment.
+                        We'll email you a 6-digit code first; after you enter it you'll be taken to
+                        Stripe's secure checkout.
                     </p>
 
                     <!-- reCAPTCHA — only rendered once the keys are set in appsettings.json -->
@@ -140,7 +141,7 @@
 
                     <button type="submit"
                             class="w-full rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2">
-                        Pay ₱@price.ToString("N0") &amp; create account
+                        Create account
                     </button>
                 </form>
             </div>

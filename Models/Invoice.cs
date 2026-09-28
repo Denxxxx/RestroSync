@@ -37,6 +37,13 @@ public class Invoice
 
     public DateTime? PaidAt { get; set; }
 
+    /// <summary>
+    /// When the receipt email was accepted by the email provider (null = not sent yet). A payment can be
+    /// recorded by both the Checkout success page and the Stripe webhook, so this marker is what
+    /// keeps the owner from getting the same receipt twice.
+    /// </summary>
+    public DateTime? ReceiptEmailedAt { get; set; }
+
     public Subscription Subscription { get; set; } = null!;
 
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();

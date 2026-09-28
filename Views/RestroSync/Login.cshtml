@@ -58,6 +58,22 @@
                         </div>
                     }
 
+                    @* This page is a dead end for TempData unless it renders it itself: the
+                       "password changed", "new link on its way" and account-recovery messages all
+                       land here after a redirect. *@
+                    @if (TempData["SuccessMessage"] is string successMessage)
+                    {
+                        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
+                            <p class="font-semibold">@successMessage</p>
+                        </div>
+                    }
+                    @if (TempData["ErrorMessage"] is string errorMessage)
+                    {
+                        <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+                            <p class="font-semibold">@errorMessage</p>
+                        </div>
+                    }
+
                     <div asp-validation-summary="ModelOnly"
                          class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"></div>
 
@@ -74,7 +90,7 @@
                     <div>
                         <div class="mb-1.5 flex items-center justify-between">
                             <label asp-for="Password" class="block text-sm font-medium text-slate-700">Password</label>
-                            <a href="#" class="text-xs font-medium text-indigo-600 hover:text-indigo-500">Forgot password?</a>
+                            <a asp-controller="Account" asp-action="ForgotPassword" class="text-xs font-medium text-indigo-600 hover:text-indigo-500">Forgot password?</a>
                         </div>
                         <input asp-for="Password" type="password" autocomplete="current-password"
                                placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
@@ -106,6 +122,26 @@
                         Sign in
                     </button>
                 </form>
+
+                @* An unconfirmed account cannot sign in (see RestroSyncController.Login). The button
+                   lives OUTSIDE the sign-in form — a nested <form> is invalid HTML. *@
+                @if (ViewData["UnverifiedEmail"] is string unverifiedEmail && !string.IsNullOrWhiteSpace(unverifiedEmail))
+                {
+                    <div class="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800" role="alert">
+                        <p class="font-semibold">Almost there — confirm your email address.</p>
+                        <p class="mt-0.5">
+                            We sent a confirmation link to <span class="font-medium">@unverifiedEmail</span>.
+                            Click it, then sign in with the password you were given.
+                        </p>
+                        <form asp-controller="Account" asp-action="ResendVerification" method="post" class="mt-3">
+                            <input type="hidden" name="email" value="@unverifiedEmail" />
+                            <button type="submit"
+                                    class="w-full rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100">
+                                Send a new confirmation link
+                            </button>
+                        </form>
+                    </div>
+                }
 
                 <p class="mt-6 text-center text-sm text-slate-500">
                     Don't have an account?

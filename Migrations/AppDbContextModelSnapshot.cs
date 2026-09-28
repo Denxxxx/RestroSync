@@ -204,6 +204,48 @@ namespace RestroSync.Migrations
                     b.ToTable("customers", (string)null);
                 });
 
+            modelBuilder.Entity("RestroSync.Models.EmailCode", b =>
+                {
+                    b.Property<int>("EmailCodeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("EmailCodeId"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("EmailCodeId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId", "Purpose");
+
+                    b.ToTable("email_codes", (string)null);
+                });
+
             modelBuilder.Entity("RestroSync.Models.Inventory", b =>
                 {
                     b.Property<int>("InventoryId")
@@ -430,6 +472,9 @@ namespace RestroSync.Migrations
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("ReceiptEmailedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("ReceiptUrl")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
@@ -474,6 +519,63 @@ namespace RestroSync.Migrations
                     b.HasIndex("SubscriptionId");
 
                     b.ToTable("invoices", (string)null);
+                });
+
+            modelBuilder.Entity("RestroSync.Models.LoyaltyEntry", b =>
+                {
+                    b.Property<int>("LoyaltyEntryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("LoyaltyEntryId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<decimal?>("NetSpend")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrgId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PesoValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("RestaurantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("LoyaltyEntryId");
+
+                    b.HasIndex("RestaurantId");
+
+                    b.HasIndex("CustomerId", "CreatedAt");
+
+                    b.HasIndex("OrderId", "EntryType")
+                        .IsUnique();
+
+                    b.HasIndex("OrgId", "CreatedAt");
+
+                    b.ToTable("loyalty_entries", (string)null);
                 });
 
             modelBuilder.Entity("RestroSync.Models.MenuIngredient", b =>
@@ -614,6 +716,9 @@ namespace RestroSync.Migrations
                     b.Property<string>("PaymentReference")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<int>("PointsRedeemed")
+                        .HasColumnType("int");
 
                     b.Property<int?>("PromotionId")
                         .HasColumnType("int");
@@ -1707,6 +1812,17 @@ namespace RestroSync.Migrations
                     b.Navigation("Organization");
                 });
 
+            modelBuilder.Entity("RestroSync.Models.EmailCode", b =>
+                {
+                    b.HasOne("RestroSync.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("RestroSync.Models.Inventory", b =>
                 {
                     b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
@@ -1807,6 +1923,31 @@ namespace RestroSync.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("RestroSync.Models.LoyaltyEntry", b =>
+                {
+                    b.HasOne("RestroSync.Models.Customer", "Customer")
+                        .WithMany("LoyaltyEntries")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RestroSync.Models.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RestroSync.Models.Restaurant", "Restaurant")
+                        .WithMany()
+                        .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Restaurant");
                 });
 
             modelBuilder.Entity("RestroSync.Models.MenuIngredient", b =>
@@ -2364,6 +2505,8 @@ namespace RestroSync.Migrations
 
             modelBuilder.Entity("RestroSync.Models.Customer", b =>
                 {
+                    b.Navigation("LoyaltyEntries");
+
                     b.Navigation("Orders");
 
                     b.Navigation("Reservations");

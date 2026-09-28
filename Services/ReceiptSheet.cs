@@ -197,11 +197,22 @@ public static class ReceiptSheet
             Text("DISCOUNT", anchor: "end", x: labelX);
             Text($"-₱{order.Discount:N2}", anchor: "end", x: PageWidth - Margin, gap: -LineHeight);
 
+            // Name what took the money off: the promotion, or the guest's loyalty points. Without this
+            // the slip just says "DISCOUNT" and a guest redeeming points cannot see them acknowledged.
+            string? note = null;
             if (order.Promotion is not null)
             {
-                var promo = order.Promotion.PromotionName.ToUpperInvariant()
-                            + (string.IsNullOrWhiteSpace(order.Promotion.Code) ? string.Empty : $" · {order.Promotion.Code}");
-                Text(Fit(promo, (int)((AmountColumn + 90) / (Small * MonoAdvance))), Tiny, anchor: "end", x: PageWidth - Margin);
+                note = order.Promotion.PromotionName.ToUpperInvariant()
+                       + (string.IsNullOrWhiteSpace(order.Promotion.Code) ? string.Empty : $" · {order.Promotion.Code}");
+            }
+            else if (order.PointsRedeemed > 0)
+            {
+                note = $"LOYALTY · {order.PointsRedeemed} POINT(S)";
+            }
+
+            if (note is not null)
+            {
+                Text(Fit(note, (int)((AmountColumn + 90) / (Small * MonoAdvance))), Tiny, anchor: "end", x: PageWidth - Margin);
             }
         }
 

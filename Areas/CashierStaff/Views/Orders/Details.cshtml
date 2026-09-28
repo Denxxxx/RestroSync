@@ -155,6 +155,14 @@
                             </span>
                         </div>
                     }
+                    else if (order.PointsRedeemed > 0)
+                    {
+                        <div class="flex justify-end">
+                            <span class="w-44 break-words text-right text-[10px]">
+                                LOYALTY · @order.PointsRedeemed POINT(S)
+                            </span>
+                        </div>
+                    }
                 }
                 <div class="flex justify-end gap-2">
                     <span class="w-24 text-right">TAX</span>
@@ -306,6 +314,74 @@
                             </form>
                         }
                         <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">The promotion is priced against this bill; tax follows the discounted subtotal.</p>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Loyalty</label>
+
+                        @if (Model.Loyalty is null)
+                        {
+                            <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">
+                                No loyalty account on this bill — a guest earns points once their phone number is on the order.
+                            </p>
+                        }
+                        else
+                        {
+                            @if (Model.Loyalty.PointsRedeemed > 0)
+                            {
+                                <p class="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                                    Redeemed @Model.Loyalty.PointsRedeemed point(s) — −@($"₱{Model.Loyalty.RedeemedValue:N2}")
+                                </p>
+                            }
+
+                            <div class="mt-2 flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900/40">
+                                <span class="truncate text-xs text-slate-500 dark:text-slate-400">@Model.Loyalty.CustomerName</span>
+                                <span class="shrink-0 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                    @Model.Loyalty.Balance point(s) · @($"₱{Model.Loyalty.BalanceValue:N2}")
+                                </span>
+                            </div>
+
+                            @if (Model.Loyalty.Blocked)
+                            {
+                                <p class="mt-2 text-xs font-medium text-amber-600 dark:text-amber-400">
+                                    This guest is blocked in the customer book, so their points cannot be redeemed.
+                                </p>
+                            }
+
+                            @if (Model.Loyalty.CanRedeem)
+                            {
+                                <form method="post" asp-area="CashierStaff" asp-controller="Orders" asp-action="RedeemPoints" asp-route-id="@order.OrderId" class="mt-2 space-y-2" data-validate>
+                                    <div class="flex items-center gap-2">
+                                        <input type="number" id="points" name="points" value="@(Model.Loyalty.PointsRedeemed > 0 ? Model.Loyalty.PointsRedeemed : Model.Loyalty.Balance)" min="1" max="@Model.Loyalty.Balance" step="1"
+                                               aria-label="Points to redeem"
+                                               class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-right text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" />
+                                        <button type="submit" class="flex-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">Redeem points</button>
+                                    </div>
+                                    <p data-field-error="points" class="hidden text-xs font-medium text-rose-600 dark:text-rose-400"></p>
+                                </form>
+                            }
+                            else if (!Model.Loyalty.Blocked)
+                            {
+                                <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">
+                                    Nothing to redeem yet — the guest earns a point for every @($"₱{LoyaltyPolicy.PesoPerPoint:N0}") spent.
+                                </p>
+                            }
+
+                            @if (Model.Loyalty.PointsRedeemed > 0)
+                            {
+                                <form method="post" asp-area="CashierStaff" asp-controller="Orders" asp-action="RedeemPoints" asp-route-id="@order.OrderId" class="mt-2">
+                                    <input type="hidden" name="points" value="0" />
+                                    <button type="submit" class="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700">
+                                        Remove redemption
+                                    </button>
+                                </form>
+                            }
+
+                            <p class="mt-2 text-xs text-slate-400 dark:text-slate-500">
+                                @LoyaltyPolicy.Explain · this bill earns @Model.Loyalty.PointsToEarn point(s).
+                                Points are only spent when the bill is paid.
+                            </p>
+                        }
                     </div>
 
                     <div class="border-t border-slate-100 pt-3 dark:border-slate-800">

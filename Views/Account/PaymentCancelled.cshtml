@@ -1,8 +1,6 @@
 @{
     ViewData["Title"] = "Payment cancelled";
     Layout = "_PublicLayout";
-    var plan = ViewData["Plan"]?.ToString() ?? "Growth";
-    var cycle = ViewData["Cycle"]?.ToString() ?? "Monthly";
 }
 
 <section class="bg-slate-50">
@@ -14,15 +12,15 @@
                 </span>
                 <h1 class="mt-6 text-2xl font-bold tracking-tight text-slate-900">Payment cancelled</h1>
                 <p class="mt-2 text-slate-500">
-                    No problem — you haven't been charged. You can retry checkout whenever you're ready,
-                    or take your time and come back later.
+                    No problem — you haven't been charged. Your account is already created, so you can
+                    sign in and finish setting up your subscription whenever you're ready.
                 </p>
             </div>
 
             <div class="mt-8 flex flex-col gap-3 border-t border-slate-100 bg-slate-50 px-8 py-6">
-                <a asp-controller="Account" asp-action="Register" asp-route-plan="@plan" asp-route-cycle="@cycle"
+                <a asp-controller="RestroSync" asp-action="Login"
                    class="inline-block w-full rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500">
-                    Retry checkout
+                    Sign in to finish setup
                 </a>
                 <a asp-controller="Home" asp-action="Pricing"
                    class="inline-block w-full rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">

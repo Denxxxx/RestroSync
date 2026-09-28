@@ -55,6 +55,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
     // ---- CRM (organisation-scoped, shared by every branch) ----
     public DbSet<Customer> Customers => Set<Customer>();
 
+    // ---- Loyalty: the guest's points ledger (organisation-scoped, like the customer book) ----
+    public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
+
+    // ---- Sign-up / password-reset codes (six digits, 15-minute life) ----
+    public DbSet<EmailCode> EmailCodes => Set<EmailCode>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // ASP.NET Identity's EF store would otherwise map its role/claim/login/token tables
@@ -131,6 +137,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         b.Entity<ReservationTable>().ToTable("reservation_tables");
         b.Entity<Order>().ToTable("orders");
         b.Entity<Customer>().ToTable("customers");
+        b.Entity<LoyaltyEntry>().ToTable("loyalty_entries");
+        b.Entity<EmailCode>().ToTable("email_codes");
         b.Entity<OrderItem>().ToTable("order_items");
         b.Entity<Promotion>().ToTable("promotions");
 
@@ -345,6 +353,36 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
 
             // The CRM list is always filtered by organisation and sorted by last visit.
             e.HasIndex(x => new { x.OrgId, x.LastSeenAt });
+        });
+
+        b.Entity<LoyaltyEntry>(e =>
+        {
+            e.Property(x => x.EntryType).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Reason).HasMaxLength(200);
+            e.Property(x => x.NetSpend).HasPrecision(18, 2);
+            e.Property(x => x.PesoValue).HasPrecision(18, 2);
+
+            // The profile page reads one guest's ledger; the list page sums a whole organisation.
+            e.HasIndex(x => new { x.CustomerId, x.CreatedAt });
+            e.HasIndex(x => new { x.OrgId, x.CreatedAt });
+
+            // A bill may EARN once and REDEEM once — never twice. This is the double-award guard that
+            // makes settling a bill safe to retry. Manual ADJUST rows have a null OrderId, and MySQL
+            // allows any number of NULLs in a unique index, so those are unaffected.
+            e.HasIndex(x => new { x.OrderId, x.EntryType }).IsUnique();
+        });
+
+        // Sign-up / password-reset codes. Looked up by account + purpose; the expiry index keeps the
+        // table cheap to prune, and the row disappears with the account.
+        b.Entity<EmailCode>(e =>
+        {
+            e.Property(x => x.Purpose).HasMaxLength(30).IsRequired();
+            e.Property(x => x.CodeHash).HasMaxLength(64).IsRequired();
+
+            e.HasIndex(x => new { x.UserId, x.Purpose });
+            e.HasIndex(x => x.ExpiresAt);
+
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Promotion>(e =>
@@ -607,6 +645,19 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         b.Entity<Reservation>()
             .HasOne(r => r.Customer).WithMany(c => c.Reservations)
             .HasForeignKey(r => r.CustomerId).OnDelete(DeleteBehavior.SetNull);
+
+        // ---- Loyalty ledger: the same tenant scope as the customer book ----
+        b.Entity<LoyaltyEntry>()
+            .HasOne(x => x.Customer).WithMany(c => c.LoyaltyEntries)
+            .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
+        // SetNull on the bill/branch: the ledger must outlive them. A loyalty entry is the record of
+        // what a guest earned, so retiring an order or a branch never deletes it.
+        b.Entity<LoyaltyEntry>()
+            .HasOne(x => x.Order).WithMany()
+            .HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<LoyaltyEntry>()
+            .HasOne(x => x.Restaurant).WithMany()
+            .HasForeignKey(x => x.RestaurantId).OnDelete(DeleteBehavior.SetNull);
 
         // restaurants 1→N promotions; menu_items 1→N promotions (optional target)
         b.Entity<Promotion>()

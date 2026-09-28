@@ -220,6 +220,10 @@ public static class DbInitializer
         // The organisation's customer book (CRM). Runs on its own guard so it also fills in a
         // database whose business seed is already in place.
         await SeedCustomersAsync(db, org.OrgId, new[] { branch1, branch2 });
+
+        // The loyalty ledger for those customers, awarded from the seeded bills the same way the till
+        // awards them — so a fresh database does not show history with an empty points card.
+        await SeedLoyaltyAsync(db, org.OrgId, new[] { branch1.RestaurantId, branch2.RestaurantId });
     }
 
     /// <summary>
@@ -355,6 +359,50 @@ public static class DbInitializer
             {
                 customer.LastSeenAt = span.Last;
             }
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Seeds the loyalty ledger for the seeded tenant: every SETTLED bill that has a customer on it
+    /// earns its points exactly as the till would have awarded them (same policy, same net-spend base).
+    /// Runs on its own guard and never touches an existing ledger.
+    /// </summary>
+    private static async Task SeedLoyaltyAsync(AppDbContext db, int orgId, IReadOnlyList<int> branchIds)
+    {
+        if (await db.LoyaltyEntries.AnyAsync(e => e.OrgId == orgId))
+        {
+            return;
+        }
+
+        var settled = await db.Orders
+            .Where(o => branchIds.Contains(o.RestaurantId)
+                        && o.CustomerId != null
+                        && (o.Status == "Paid" || o.Status == "Completed"))
+            .ToListAsync();
+
+        foreach (var order in settled)
+        {
+            var netSpend = Math.Max(0m, Math.Round(order.Subtotal - order.Discount, 2));
+            var earned = LoyaltyPolicy.PointsFor(netSpend);
+            if (earned <= 0)
+            {
+                continue;
+            }
+
+            db.LoyaltyEntries.Add(new LoyaltyEntry
+            {
+                OrgId = orgId,
+                CustomerId = order.CustomerId!.Value,
+                RestaurantId = order.RestaurantId,
+                OrderId = order.OrderId,
+                EntryType = "EARN",
+                Points = earned,
+                NetSpend = netSpend,
+                Reason = order.OrderNumber,
+                CreatedAt = order.PaidAt ?? order.CreatedAt
+            });
         }
 
         await db.SaveChangesAsync();

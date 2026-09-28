@@ -27,11 +27,13 @@ public class CustomersController : Controller
 
     private readonly AppDbContext _db;
     private readonly TenantService _tenant;
+    private readonly LoyaltyService _loyalty;
 
-    public CustomersController(AppDbContext db, TenantService tenant)
+    public CustomersController(AppDbContext db, TenantService tenant, LoyaltyService loyalty)
     {
         _db = db;
         _tenant = tenant;
+        _loyalty = loyalty;
     }
 
     // ------------------------------------------------------------------ list
@@ -102,6 +104,15 @@ public class CustomersController : Controller
             .Distinct()
             .ToListAsync();
 
+        // Loyalty balances, summed from the ledger exactly like the other figures — never a stored
+        // number, so a points column can never disagree with the bills that produced it.
+        var pointsByCustomer = (await _db.LoyaltyEntries.AsNoTracking()
+                .Where(e => e.OrgId == orgId.Value)
+                .GroupBy(e => e.CustomerId)
+                .Select(g => new { CustomerId = g.Key, Points = g.Sum(e => e.Points) })
+                .ToListAsync())
+            .ToDictionary(p => p.CustomerId, p => p.Points);
+
         var settledByCustomer = settled.ToDictionary(s => s.CustomerId);
         var bookingsByCustomer = bookings.ToDictionary(b => b.CustomerId);
         var visited = BuildBranchMap(orderBranches.Concat(bookingBranches));
@@ -110,6 +121,7 @@ public class CustomersController : Controller
         {
             settledByCustomer.TryGetValue(c.CustomerId, out var money);
             bookingsByCustomer.TryGetValue(c.CustomerId, out var booked);
+            pointsByCustomer.TryGetValue(c.CustomerId, out var loyaltyPoints);
 
             return new CustomerRow
             {
@@ -132,6 +144,7 @@ public class CustomersController : Controller
                 Visits = money?.Visits ?? 0,
                 Bookings = booked?.Count ?? 0,
                 Spend = money?.Spend ?? 0m,
+                Points = loyaltyPoints,
                 LastVisitAt = Later(money?.Last, booked?.Last),
                 FirstSeenAt = c.FirstSeenAt
             };
@@ -350,6 +363,12 @@ public class CustomersController : Controller
         var lastVisit = Later(lastOrder, lastBooking);
         var firstVisit = Earlier(customer.FirstSeenAt, Earlier(lastOrder, lastBooking));
 
+        // The guest's whole ledger — small by nature (one row per settled bill, plus adjustments).
+        var loyaltyEntries = await _db.LoyaltyEntries.AsNoTracking()
+            .Where(e => e.CustomerId == id)
+            .OrderByDescending(e => e.CreatedAt)
+            .ToListAsync();
+
         ViewData["Restaurant"] = restaurant;
         ViewData["HasRestaurant"] = true;
         ViewData["ActiveMenu"] = "Customers";
@@ -389,8 +408,46 @@ public class CustomersController : Controller
                 Status = b.Status
             }).ToList(),
             Favourites = favourites,
+            Points = loyaltyEntries.Sum(e => e.Points),
+            LifetimeEarned = loyaltyEntries.Where(e => e.Points > 0).Sum(e => e.Points),
+            LifetimeRedeemed = -loyaltyEntries.Where(e => e.Points < 0).Sum(e => e.Points),
+            LifetimeRedeemedValue = loyaltyEntries.Sum(e => e.PesoValue ?? 0m),
+            LoyaltyEntries = loyaltyEntries.Take(15).Select(e => new CustomerLoyaltyRow
+            {
+                CreatedAt = e.CreatedAt,
+                EntryType = e.EntryType,
+                Points = e.Points,
+                PesoValue = e.PesoValue,
+                NetSpend = e.NetSpend,
+                Reason = e.Reason
+            }).ToList(),
             BranchesOptions = branches
         });
+    }
+
+    /// <summary>
+    /// A manager's correction or goodwill. Signed — a negative number takes points away — and it can
+    /// never leave a negative balance. Goes through LoyaltyService so the same rules apply as at the
+    /// till, and writes an ADJUST row rather than editing history.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AdjustLoyalty(int id, int points, string? reason)
+    {
+        var (restaurant, orgId) = await ResolveAsync();
+        if (restaurant is null || orgId is null) { return RedirectToAction(nameof(Index)); }
+
+        var problem = await _loyalty.AdjustAsync(orgId.Value, id, points, reason);
+        if (problem is not null)
+        {
+            TempData["ErrorMessage"] = problem;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        TempData["SuccessMessage"] = points > 0
+            ? $"{points} point(s) were added to the guest's loyalty balance."
+            : $"{Math.Abs(points)} point(s) were taken off the guest's loyalty balance.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     // --------------------------------------------------------------- helpers

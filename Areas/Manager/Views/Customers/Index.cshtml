@@ -114,6 +114,7 @@
                         <th class="px-5 py-3 text-right font-semibold">Visits</th>
                         <th class="px-5 py-3 text-right font-semibold">Bookings</th>
                         <th class="px-5 py-3 text-right font-semibold">Spend</th>
+                        <th class="px-5 py-3 text-right font-semibold">Points</th>
                         <th class="px-5 py-3 font-semibold">Last visit</th>
                         <th class="px-5 py-3 font-semibold">Tags</th>
                         <th class="px-5 py-3 font-semibold">Status</th>
@@ -145,6 +146,17 @@
                             <td class="px-5 py-3 text-right text-slate-600 dark:text-slate-300">@customer.Visits</td>
                             <td class="px-5 py-3 text-right text-slate-600 dark:text-slate-300">@customer.Bookings</td>
                             <td class="px-5 py-3 text-right font-semibold text-slate-700 dark:text-slate-200">@($"₱{customer.Spend:N2}")</td>
+                            <td class="px-5 py-3 text-right">
+                                @if (customer.Points == 0)
+                                {
+                                    <span class="text-xs text-slate-400 dark:text-slate-500">—</span>
+                                }
+                                else
+                                {
+                                    <span class="font-semibold text-slate-700 dark:text-slate-200">@customer.Points</span>
+                                    <p class="text-xs text-slate-400 dark:text-slate-500">@($"₱{customer.PointsValue:N2}")</p>
+                                }
+                            </td>
                             <td class="px-5 py-3 text-slate-600 dark:text-slate-300">
                                 @(customer.LastVisitAt is DateTime last ? last.ToLocalTime().ToString("MMM d, yyyy") : "Never")
                             </td>

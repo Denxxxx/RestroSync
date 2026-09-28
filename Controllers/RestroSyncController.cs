@@ -120,6 +120,16 @@ public class RestroSyncController : Controller
 
         if (result.Succeeded)
         {
+            // An account created by an owner/manager is unusable until its address is confirmed.
+            // Checked AFTER the password so this can never reveal whether an address has an account.
+            if (!user.EmailConfirmed)
+            {
+                ViewData["UnverifiedEmail"] = user.Email;
+                ModelState.AddModelError(string.Empty,
+                    "This account has not confirmed its email address yet. Send a new confirmation link with the button below.");
+                return View(model);
+            }
+
             await _signInManager.SignInAsync(user, new AuthenticationProperties
             {
                 // Ticked = persistent cookie that survives browser restarts for RememberMeDays.

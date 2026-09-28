@@ -32,14 +32,16 @@ public class OrdersController : Controller
     private readonly TenantService _tenant;
     private readonly InventoryStockService _stock;
     private readonly CustomerDirectory _customers;
+    private readonly LoyaltyService _loyalty;
 
     public OrdersController(AppDbContext db, TenantService tenant, InventoryStockService stock,
-        CustomerDirectory customers)
+        CustomerDirectory customers, LoyaltyService loyalty)
     {
         _db = db;
         _tenant = tenant;
         _stock = stock;
         _customers = customers;
+        _loyalty = loyalty;
     }
 
     // ---------------------------------------------------------------- list
@@ -360,6 +362,9 @@ public class OrdersController : Controller
             ? new List<PromotionOption>()
             : await BuildPromotionOptionsAsync(rid, order.Items);
 
+        // The guest's live loyalty position (null when the bill has no CRM customer on it).
+        bill.Loyalty = await BuildLoyaltyPanelAsync(order);
+
         return View(bill);
     }
 
@@ -646,8 +651,10 @@ public class OrdersController : Controller
 
         order.Discount = Math.Round(discount, 2);
 
-        // A hand-typed discount replaces any promotion: the bill carries one discount, not a stack.
+        // A hand-typed discount replaces any promotion or loyalty redemption: the bill carries one
+        // discount, not a stack.
         order.PromotionId = null;
+        order.PointsRedeemed = 0;
 
         order.Tax = Math.Round((order.Subtotal - order.Discount) * TaxRate, 2);
         order.Total = Math.Round(order.Subtotal - order.Discount + order.Tax, 2);
@@ -728,6 +735,7 @@ public class OrdersController : Controller
 
         order.Subtotal = subtotal;
         order.PromotionId = promotion.PromotionId;
+        order.PointsRedeemed = 0;
         order.Discount = amount;
         order.Tax = Math.Round((order.Subtotal - order.Discount) * TaxRate, 2);
         order.Total = Math.Round(order.Subtotal - order.Discount + order.Tax, 2);
@@ -738,6 +746,79 @@ public class OrdersController : Controller
             : $"{promotion.PromotionName} ({promotion.Code})";
         TempData["SuccessMessage"] =
             $"{label} applied to {order.OrderNumber} — ₱{amount:N2} off, new total ₱{order.Total:N2}.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// Puts the guest's loyalty points against this bill. Only a RESERVATION: the points are not spent
+    /// until the bill is paid (see <see cref="Pay(int, string, string, decimal?)"/>), so voiding an
+    /// unpaid bill costs the guest nothing. Like a promotion it replaces whatever discount the bill
+    /// already carried — one discount per bill. Posting 0 removes the redemption.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RedeemPoints(int id, int points)
+    {
+        var userId = _tenant.CurrentUserId;
+        if (userId is null) { return Challenge(); }
+
+        var restaurant = await _tenant.ResolveRestaurantAsync(userId.Value);
+        if (restaurant is null)
+        {
+            TempData["ErrorMessage"] = await _tenant.GetNoOperableBranchMessageAsync(userId.Value)
+                ?? "No branch assigned to your account.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var order = await _db.Orders
+            .FirstOrDefaultAsync(o => o.OrderId == id && o.RestaurantId == restaurant.RestaurantId);
+
+        if (order is null)
+        {
+            TempData["ErrorMessage"] = "That order was not found on this branch.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (order.Status is "Paid" or "Completed" or "Cancelled")
+        {
+            TempData["ErrorMessage"] = $"{order.OrderNumber} is {order.Status.ToLowerInvariant()} — its bill can no longer be changed.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (points < 0)
+        {
+            TempData["ErrorMessage"] = "Points cannot be negative.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (points == 0)
+        {
+            order.PointsRedeemed = 0;
+            order.Discount = 0;
+            order.Tax = Math.Round(order.Subtotal * TaxRate, 2);
+            order.Total = Math.Round(order.Subtotal + order.Tax, 2);
+            await _db.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"The loyalty redemption was removed from {order.OrderNumber} — new total ₱{order.Total:N2}.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var problem = await _loyalty.RedemptionProblemAsync(order, points);
+        if (problem is not null)
+        {
+            TempData["ErrorMessage"] = problem;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        order.PointsRedeemed = points;
+        order.PromotionId = null;
+        order.Discount = Math.Min(LoyaltyPolicy.PesoFor(points), order.Subtotal);
+        order.Tax = Math.Round((order.Subtotal - order.Discount) * TaxRate, 2);
+        order.Total = Math.Round(order.Subtotal - order.Discount + order.Tax, 2);
+        await _db.SaveChangesAsync();
+
+        TempData["SuccessMessage"] =
+            $"{points} loyalty point(s) = ₱{order.Discount:N2} off {order.OrderNumber} — new total ₱{order.Total:N2}.";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -836,12 +917,16 @@ public class OrdersController : Controller
 
         ViewData["Restaurant"] = restaurant;
         ViewData["ActiveMenu"] = "Orders";
-        return View(new CashierPaymentViewModel
+
+        var payment = new CashierPaymentViewModel
         {
             Restaurant = restaurant,
             Order = order,
-            EligiblePromotions = await BuildPromotionOptionsAsync(restaurant.RestaurantId, order.Items)
-        });
+            EligiblePromotions = await BuildPromotionOptionsAsync(restaurant.RestaurantId, order.Items),
+            Loyalty = await BuildLoyaltyPanelAsync(order)
+        };
+
+        return View(payment);
     }
 
     /// <summary>
@@ -913,6 +998,22 @@ public class OrdersController : Controller
             change = Math.Round(received - order.Total, 2);
         }
 
+        // Loyalty is settled WITH the payment: the ledger only moves when money actually changes hands.
+        // Validated BEFORE the ingredients are consumed, so a guest whose balance no longer covers the
+        // redemption is refused without deducting stock (or taking money) for a sale that cannot finish.
+        var loyaltyEntries = new List<LoyaltyEntry>();
+        if (order.CustomerId is not null)
+        {
+            var prepared = await _loyalty.PrepareSettlementAsync(order);
+            if (prepared.Problem is not null)
+            {
+                TempData["ErrorMessage"] = prepared.Problem;
+                return RedirectToAction(nameof(Pay), new { id });
+            }
+
+            loyaltyEntries = prepared.Entries;
+        }
+
         // Completing the order consumes its recipe ingredients FEFO. Do this BEFORE recording
         // the payment so a shortage aborts the sale cleanly.
         InventoryStockService.ConsumptionResult? consumption = null;
@@ -936,6 +1037,13 @@ public class OrdersController : Controller
         order.PaymentMethod = method;
         order.PaymentReference = CashierPaymentMethods.IsCash(method) ? null : reference;
 
+        // The points move in the SAME SaveChanges as the payment, so a settled bill and its loyalty
+        // entries are written together — or not at all.
+        if (loyaltyEntries.Count > 0)
+        {
+            _db.LoyaltyEntries.AddRange(loyaltyEntries);
+        }
+
         // Free the table unless a reservation is still holding it.
         if (order.TableId.HasValue && order.ReservationId is null)
         {
@@ -952,9 +1060,16 @@ public class OrdersController : Controller
             ? $" Ingredients consumed: {consumption.TotalQuantity} unit(s), cost ₱{consumption.TotalCost:N2}."
             : string.Empty;
 
+        // Tell the cashier what the guest's card did, so "points were taken" is never a surprise.
+        var loyaltyNote = loyaltyEntries.Count == 0
+            ? string.Empty
+            : " " + string.Join(" ", loyaltyEntries.Select(e => e.Points > 0
+                ? $"{e.Points} loyalty point(s) earned."
+                : $"{Math.Abs(e.Points)} loyalty point(s) redeemed (−₱{e.PesoValue:N2})."));
+
         TempData["SuccessMessage"] = change > 0
-            ? $"{order.OrderNumber} settled — ₱{order.Total:N2} by {method}, change ₱{change:N2}.{suffix}"
-            : $"{order.OrderNumber} settled — ₱{order.Total:N2} by {method}.{suffix}";
+            ? $"{order.OrderNumber} settled — ₱{order.Total:N2} by {method}, change ₱{change:N2}.{suffix}{loyaltyNote}"
+            : $"{order.OrderNumber} settled — ₱{order.Total:N2} by {method}.{suffix}{loyaltyNote}";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -1256,6 +1371,14 @@ public class OrdersController : Controller
             .ToListAsync();
 
         order.Subtotal = Math.Round(subtotals.Sum(), 2);
+
+        // A loyalty redemption is a fixed peso value, so it survives an item change — it is only ever
+        // capped by the (possibly smaller) subtotal.
+        if (order.PointsRedeemed > 0)
+        {
+            order.Discount = Math.Min(LoyaltyPolicy.PesoFor(order.PointsRedeemed), order.Subtotal);
+        }
+
         if (order.Discount > order.Subtotal) { order.Discount = order.Subtotal; }
         order.Tax = Math.Round((order.Subtotal - order.Discount) * TaxRate, 2);
         order.Total = Math.Round(order.Subtotal - order.Discount + order.Tax, 2);
@@ -1320,6 +1443,43 @@ public class OrdersController : Controller
         }
 
         return options.OrderByDescending(o => o.Amount).ThenBy(o => o.Name).ToList();
+    }
+
+    /// <summary>
+    /// The guest's loyalty position for the bill screens — balance, what this bill is spending and what
+    /// it will earn. Null when the bill has no CRM customer (an anonymous walk-in has no account).
+    /// </summary>
+    private async Task<LoyaltyPanel?> BuildLoyaltyPanelAsync(Order order)
+    {
+        if (order.CustomerId is not int customerId)
+        {
+            return null;
+        }
+
+        var customer = await _db.Customers.AsNoTracking()
+            .Where(c => c.CustomerId == customerId)
+            .Select(c => new { c.CustomerId, c.FirstName, c.LastName, c.Status })
+            .FirstOrDefaultAsync();
+
+        if (customer is null)
+        {
+            return null;
+        }
+
+        var netSpend = Math.Max(0m, Math.Round(order.Subtotal - order.Discount, 2));
+
+        return new LoyaltyPanel
+        {
+            CustomerId = customer.CustomerId,
+            CustomerName = string.IsNullOrWhiteSpace(customer.LastName)
+                ? customer.FirstName
+                : $"{customer.FirstName} {customer.LastName}",
+            Blocked = !string.Equals(customer.Status, "Active", StringComparison.OrdinalIgnoreCase),
+            Balance = await _loyalty.BalanceAsync(customerId),
+            PointsRedeemed = order.PointsRedeemed,
+            RedeemedValue = order.PointsRedeemed > 0 ? order.Discount : 0m,
+            PointsToEarn = LoyaltyPolicy.PointsFor(netSpend)
+        };
     }
 
     private sealed record CartLine(int Id, int Qty);

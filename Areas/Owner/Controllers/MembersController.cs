@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using RestroSync.Data;
 using RestroSync.Models;
 using RestroSync.Models.ViewModels;
+using RestroSync.Services;
 
 namespace RestroSync.Areas.Owner.Controllers;
 
@@ -21,12 +22,15 @@ public class MembersController : Controller
     private readonly AppDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly Services.TenantService _tenant;
+    private readonly AccountMailer _mailer;
 
-    public MembersController(AppDbContext db, UserManager<ApplicationUser> userManager, Services.TenantService tenant)
+    public MembersController(AppDbContext db, UserManager<ApplicationUser> userManager, Services.TenantService tenant,
+        AccountMailer mailer)
     {
         _db = db;
         _userManager = userManager;
         _tenant = tenant;
+        _mailer = mailer;
     }
 
     public async Task<IActionResult> Index(string? role, string? search)
@@ -211,11 +215,17 @@ public class MembersController : Controller
             return RedirectBackToForm(returnUrl, restaurantId, role);
         }
 
+        // Email verification switches ON together with the email provider. While it has no key,
+        // demanding a link that cannot be sent would lock every new staff member out — so the
+        // account is created confirmed, exactly as before. Once email is configured, the address
+        // must be proven before the account can sign in.
+        var verificationRequired = _mailer.IsConfigured;
+
         var user = new ApplicationUser
         {
             UserName = email,
             Email = email,
-            EmailConfirmed = true,
+            EmailConfirmed = !verificationRequired,
             FirstName = firstName,
             LastName = lastName,
             IsActive = true
@@ -238,8 +248,22 @@ public class MembersController : Controller
             await _db.SaveChangesAsync();
         }
 
-        TempData["SuccessMessage"] =
-            $"{user.FullName} was added to \"{branch.RestaurantName}\" as {role}. They can sign in with their email.";
+        // Email the confirmation link. The account already exists, so a mail failure is reported to
+        // the owner instead of losing the account — but it is reported clearly, because until the
+        // address is confirmed that person cannot sign in.
+        var mailed = verificationRequired
+                     && await _mailer.SendVerificationAsync(user, PublicUrl.BaseUrl(Request));
+
+        var addedMessage = $"{user.FullName} was added to \"{branch.RestaurantName}\" as {role}.";
+        if (!verificationRequired)
+        {
+            TempData["SuccessMessage"] = $"{addedMessage} They can sign in with their email.";
+            return RedirectBack(returnUrl);
+        }
+
+        TempData[mailed ? "SuccessMessage" : "ErrorMessage"] = mailed
+            ? $"{addedMessage} We emailed {email} a link to confirm the address — they must click it before they can sign in."
+            : $"{addedMessage} The confirmation email to {email} could not be sent (see the log), so they cannot sign in until it is.";
         return RedirectBack(returnUrl);
     }
 
@@ -319,6 +343,7 @@ public class MembersController : Controller
         }
 
         var changes = new List<string>();
+        var addressChanged = false;
 
         // The sign-in email can be corrected, but never to an address that is already in use.
         var newEmail = InputSanitizer.SanitizeEmail(email);
@@ -332,6 +357,15 @@ public class MembersController : Controller
             }
 
             changes.Add($"email {membership.User.Email} → {newEmail}");
+            // A CONFIRMED flag belongs to an address, not to a person: a new address has to be
+            // proven again. Without this, correcting a typo would inherit the old address's
+            // verification and hand the account to whoever owns the new one.
+            if (_mailer.IsConfigured)
+            {
+                membership.User.EmailConfirmed = false;
+                addressChanged = true;
+            }
+
             // Sign-in is by email only and the app ignores Identity's normalised columns, so the
             // address is mirrored onto UserName rather than pushed through the Identity stores.
             membership.User.Email = newEmail;
@@ -386,7 +420,20 @@ public class MembersController : Controller
 
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = $"{membership.User.FullName} was updated — {string.Join("; ", changes)}.";
+        var updatedMessage = $"{membership.User.FullName} was updated — {string.Join("; ", changes)}.";
+
+        // A corrected address must be confirmed again before it can sign in — say so out loud, so a
+        // typo does not look like a silent lockout.
+        if (addressChanged)
+        {
+            var mailed = await _mailer.SendVerificationAsync(membership.User, PublicUrl.BaseUrl(Request));
+            TempData[mailed ? "SuccessMessage" : "ErrorMessage"] = mailed
+                ? $"{updatedMessage} We emailed {membership.User.Email} a link to confirm the new address — they must click it before they can sign in again."
+                : $"{updatedMessage} The confirmation email to {membership.User.Email} could not be sent, so they cannot sign in until it is.";
+            return RedirectBack(returnUrl);
+        }
+
+        TempData["SuccessMessage"] = updatedMessage;
         return RedirectBack(returnUrl);
     }
 

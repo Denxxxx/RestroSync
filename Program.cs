@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -33,9 +34,39 @@ builder.Services.AddScoped<RestroSync.Services.InventoryStockService>();
 // CRM: the single place a customer is matched or created (organisation-scoped).
 builder.Services.AddScoped<RestroSync.Services.CustomerDirectory>();
 
+// Loyalty: the guest's points ledger — earned on a settled bill, redeemed at the till.
+builder.Services.AddScoped<RestroSync.Services.LoyaltyService>();
+
 // Cloudinary (profile pictures). The upload is signed on the SERVER, so the API secret never
 // reaches the browser — the page only posts the chosen image.
 builder.Services.AddHttpClient<RestroSync.Services.CloudinaryService>();
+
+// Transactional email. TWO transports, picked by Program.cs: SMTP is preferred whenever it has
+// credentials because it needs no domain of your own (a Gmail app password is enough to send real
+// mail to real people); Mailgun is the alternative once a DNS-verified domain exists. While neither
+// is configured nothing is sent and the log says so, so the app still runs on a machine where email
+// has not been set up yet.
+builder.Services.Configure<RestroSync.Services.SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddScoped<RestroSync.Services.SmtpEmailService>();
+
+builder.Services.Configure<RestroSync.Services.MailgunOptions>(builder.Configuration.GetSection("Mailgun"));
+builder.Services.AddHttpClient<RestroSync.Services.MailgunEmailService>();
+
+// One transport for the whole app, chosen per request from the configuration.
+builder.Services.AddScoped<RestroSync.Services.IEmailService>(sp =>
+{
+    var smtp = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RestroSync.Services.SmtpOptions>>().Value;
+    return smtp.IsConfigured
+        ? sp.GetRequiredService<RestroSync.Services.SmtpEmailService>()
+        : sp.GetRequiredService<RestroSync.Services.MailgunEmailService>();
+});
+
+// The two things we email: account links (confirm address / reset password) and payment receipts.
+builder.Services.AddScoped<RestroSync.Services.AccountMailer>();
+builder.Services.AddScoped<RestroSync.Services.BillingMailer>();
+
+// Six-digit sign-up / password-reset codes: issued, checked and consumed server-side.
+builder.Services.AddScoped<RestroSync.Services.EmailCodeService>();
 
 // Google reCAPTCHA on the login form. Keys live in appsettings.json "Recaptcha" — while the
 // keys are empty the widget is hidden and the check is skipped, so nothing breaks.
@@ -53,6 +84,26 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
     options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
 });
+
+// Identity's email-confirmation and password-reset tokens are protected with the DataProtection
+// key ring. By default that ring lives outside the site (under the account profile), which is not
+// guaranteed to survive a recycle or a redeploy on shared hosting — and a wiped ring silently
+// invalidates every link already emailed out (and signs everyone out). Keep it inside the app.
+// NOTE: App_Data must survive a deploy; if it is ever cleared, just send the link again.
+try
+{
+    var keysFolder = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys");
+    Directory.CreateDirectory(keysFolder);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(keysFolder))
+        .SetApplicationName("RestroSync");
+}
+catch (Exception ex)
+{
+    // Not fatal: the app falls back to the default (in-memory/profile) key ring, and emailed
+    // links then stop working after a restart — worth a loud warning, not a failed startup.
+    Console.WriteLine($"WARNING: could not persist the DataProtection key ring: {ex.Message}");
+}
 
 // ASP.NET Core Identity — secure authentication with EF Core storage.
 builder.Services.AddIdentity<ApplicationUser, IdentityRole<int>>(options =>

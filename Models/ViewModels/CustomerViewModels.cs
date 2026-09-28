@@ -1,3 +1,5 @@
+using RestroSync.Services;
+
 namespace RestroSync.Models.ViewModels;
 
 /// <summary>One row of the CRM customer list (aggregates computed live from orders/bookings).</summary>
@@ -37,6 +39,12 @@ public class CustomerRow
 
     public decimal Spend { get; set; }
 
+    /// <summary>Loyalty balance — summed from the guest's ledger, never a stored number.</summary>
+    public int Points { get; set; }
+
+    /// <summary>What those points are worth in pesos, at the programme rate.</summary>
+    public decimal PointsValue => LoyaltyPolicy.PesoFor(Points);
+
     public DateTime? LastVisitAt { get; set; }
 
     public DateTime? FirstSeenAt { get; set; }
@@ -45,7 +53,7 @@ public class CustomerRow
 
     /// <summary>Everything the client-side search matches on.</summary>
     public string SearchText =>
-        $"{FullName} {Phone} {Email} {Tags} {UsualBranch} {BranchLabel}".ToLowerInvariant();
+        $"{FullName} {Phone} {Email} {Tags} {UsualBranch} {BranchLabel} {Points} points".ToLowerInvariant();
 
     /// <summary>Guests whose last visit is older than this many days are "lapsed".</summary>
     public bool IsLapsed(int days, DateTime utcNow) =>
@@ -175,5 +183,67 @@ public class CustomerProfileViewModel
 
     public List<CustomerBranchOption> BranchesOptions { get; set; } = new();
 
+    // ---- Loyalty (the points ledger) ----
+
+    /// <summary>Points available to spend right now.</summary>
+    public int Points { get; set; }
+
+    public decimal PointsValue => LoyaltyPolicy.PesoFor(Points);
+
+    /// <summary>Every point this guest has ever earned, and every point they have spent.</summary>
+    public int LifetimeEarned { get; set; }
+
+    public int LifetimeRedeemed { get; set; }
+
+    /// <summary>What the redeemed points have been worth to the guest so far.</summary>
+    public decimal LifetimeRedeemedValue { get; set; }
+
+    /// <summary>The most recent movements, newest first.</summary>
+    public List<CustomerLoyaltyRow> LoyaltyEntries { get; set; } = new();
+
     public string BranchLabel => Branches.Count == 0 ? "—" : string.Join(", ", Branches);
+}
+
+/// <summary>One movement in a guest's loyalty ledger, as the CRM profile shows it.</summary>
+public class CustomerLoyaltyRow
+{
+    public DateTime CreatedAt { get; set; }
+
+    /// <summary>EARN | REDEEM | ADJUST.</summary>
+    public string EntryType { get; set; } = "EARN";
+
+    /// <summary>Signed — the balance is the sum of these.</summary>
+    public int Points { get; set; }
+
+    /// <summary>For a redemption: the peso credit the points bought.</summary>
+    public decimal? PesoValue { get; set; }
+
+    /// <summary>For an earn: what the guest spent (net of discount, tax excluded).</summary>
+    public decimal? NetSpend { get; set; }
+
+    public string? Reason { get; set; }
+
+    public string Label => EntryType switch
+    {
+        "REDEEM" => "Redeemed",
+        "ADJUST" => "Adjusted",
+        _ => "Earned"
+    };
+
+    /// <summary>"+12" / "−100" — the sign is what staff scan for.</summary>
+    public string PointsLabel => Points >= 0 ? $"+{Points}" : $"\u2212{Math.Abs(Points)}";
+
+    public string BadgeClasses => EntryType switch
+    {
+        "REDEEM" => "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400",
+        "ADJUST" => "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+        _ => "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+    };
+
+    /// <summary>What the movement was worth, and the bill or note it came from.</summary>
+    public string Detail => PesoValue is decimal value && value > 0
+        ? $"₱{value:N2} off · {Reason}"
+        : NetSpend is decimal spend && spend > 0
+            ? $"₱{spend:N2} spent · {Reason}"
+            : Reason ?? string.Empty;
 }

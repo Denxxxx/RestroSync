@@ -20,13 +20,16 @@ public class StripeWebhookController : Controller
     private readonly AppDbContext _db;
     private readonly StripeService _stripe;
     private readonly BillingTracker _tracker;
+    private readonly BillingMailer _billingMailer;
     private readonly ILogger<StripeWebhookController> _logger;
 
-    public StripeWebhookController(AppDbContext db, StripeService stripe, BillingTracker tracker, ILogger<StripeWebhookController> logger)
+    public StripeWebhookController(AppDbContext db, StripeService stripe, BillingTracker tracker,
+        BillingMailer billingMailer, ILogger<StripeWebhookController> logger)
     {
         _db = db;
         _stripe = stripe;
         _tracker = tracker;
+        _billingMailer = billingMailer;
         _logger = logger;
     }
 
@@ -59,6 +62,15 @@ public class StripeWebhookController : Controller
         catch (StripeException ex)
         {
             _logger.LogError(ex, "Invalid Stripe webhook signature.");
+            return BadRequest();
+        }
+        catch (Exception ex)
+        {
+            // Stripe.net's own event converter can throw something other than a StripeException
+            // when a payload does not match the model it expects (seen: a NullReferenceException
+            // inside EventConverter). An unparseable payload is the SENDER's problem, so answer 400
+            // instead of a 500 — a 500 makes Stripe retry the same bad event for days.
+            _logger.LogError(ex, "Could not parse the Stripe webhook payload.");
             return BadRequest();
         }
 
@@ -137,6 +149,10 @@ public class StripeWebhookController : Controller
         {
             var invoice = await _tracker.IssueInvoiceAsync(sub, null, 0m, $"{DateTime.UtcNow:MMM yyyy} · {cycle}");
             await _tracker.RecordPaymentAsync(invoice, invoice.Total, "Stripe", session.PaymentIntentId, DateTime.UtcNow);
+
+            // Receipt for the owner. Renewals arrive HERE and never touch the success page, so the
+            // webhook is the only place a recurring payment can be emailed from.
+            await _billingMailer.SendReceiptIfNeededAsync(invoice.InvoiceId, PublicUrl.BaseUrl(Request));
         }
     }
 
@@ -178,6 +194,8 @@ public class StripeWebhookController : Controller
                 await _tracker.RecordPaymentAsync(issued, amount, "Stripe",
                     invoice.ChargeId ?? invoice.Id, paidWhen,
                     invoice.HostedInvoiceUrl, invoice.ChargeId);
+
+                await _billingMailer.SendReceiptIfNeededAsync(issued.InvoiceId, PublicUrl.BaseUrl(Request));
             }
         }
         else
@@ -197,6 +215,10 @@ public class StripeWebhookController : Controller
             {
                 await _db.SaveChangesAsync();
             }
+
+            // Already-recorded invoice (the success page got there first): the receipt marker on the
+            // row decides — if it was never emailed, this is the last chance to send it.
+            await _billingMailer.SendReceiptIfNeededAsync(existingInvoice.InvoiceId, PublicUrl.BaseUrl(Request));
         }
     }
 

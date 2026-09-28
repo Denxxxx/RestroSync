@@ -5,6 +5,10 @@ obj/
 # Local .NET EF tools
 .dotnet/
 
+# DataProtection key ring (App_Data/keys) — machine-specific crypto material.
+# Committing it would let anyone forge auth cookies and email-confirmation links.
+App_Data/
+
 # Node / Tailwind
 node_modules/
 

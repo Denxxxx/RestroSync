@@ -197,6 +197,43 @@ public class PromotionOption
     public string DisplayName => string.IsNullOrWhiteSpace(Code) ? Name : $"{Name} ({Code})";
 }
 
+/// <summary>
+/// The loyalty position of the guest this bill belongs to — what the till shows and what
+/// "redeem points" acts on. Null on a bill with no CRM customer (an anonymous walk-in).
+/// </summary>
+public class LoyaltyPanel
+{
+    public int CustomerId { get; set; }
+
+    public string CustomerName { get; set; } = string.Empty;
+
+    /// <summary>A blocked guest may earn, but may not spend — same rule as the other blocked screens.</summary>
+    public bool Blocked { get; set; }
+
+    /// <summary>Points available right now.</summary>
+    public int Balance { get; set; }
+
+    public decimal BalanceValue => LoyaltyPolicy.PesoFor(Balance);
+
+    /// <summary>Points this bill is already spending (0 = none).</summary>
+    public int PointsRedeemed { get; set; }
+
+    /// <summary>What those points took off the bill.</summary>
+    public decimal RedeemedValue { get; set; }
+
+    /// <summary>What the guest will earn once this bill is paid.</summary>
+    public int PointsToEarn { get; set; }
+
+    public bool CanRedeem => !Blocked && Balance >= LoyaltyPolicy.MinRedeemPoints;
+
+    /// <summary>The most this bill could use: the balance, or what the subtotal can absorb.</summary>
+    public int MaxRedeemable(decimal subtotal)
+    {
+        var capped = Math.Min(Balance, LoyaltyPolicy.PointsForAmount(subtotal));
+        return Math.Max(0, capped);
+    }
+}
+
 /// <summary>The bill / receipt for one order, with the menu needed by the "add item" control.</summary>
 public class CashierBillViewModel
 {
@@ -208,6 +245,9 @@ public class CashierBillViewModel
 
     /// <summary>Promotions this bill can avail right now, best offer first (empty on a closed bill).</summary>
     public List<PromotionOption> EligiblePromotions { get; set; } = new();
+
+    /// <summary>The guest's loyalty position, when the bill has a CRM customer on it.</summary>
+    public LoyaltyPanel? Loyalty { get; set; }
 
     public string? ReservationLabel { get; set; }
 
@@ -228,6 +268,9 @@ public class CashierPaymentViewModel
 
     /// <summary>Promotions this bill can still avail, priced against it, best offer first.</summary>
     public List<PromotionOption> EligiblePromotions { get; set; } = new();
+
+    /// <summary>The guest's loyalty position, so the pay screen can name the redemption and the earn.</summary>
+    public LoyaltyPanel? Loyalty { get; set; }
 
     /// <summary>Amount typed into the cash field before it is posted (null ⇒ exact total).</summary>
     public decimal? Tendered { get; set; }

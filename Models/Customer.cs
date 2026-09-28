@@ -64,6 +64,12 @@ public class Customer
 
     public ICollection<Reservation> Reservations { get; set; } = new List<Reservation>();
 
+    /// <summary>
+    /// The guest's loyalty movements. The balance is the SUM of these — never a stored number — so it
+    /// always reconciles with the bills and adjustments that produced it.
+    /// </summary>
+    public ICollection<LoyaltyEntry> LoyaltyEntries { get; set; } = new List<LoyaltyEntry>();
+
     /// <summary>Display label. Read-only on purpose: EF does not map it (there is no such column).</summary>
     public string FullName =>
         string.IsNullOrWhiteSpace(LastName) ? FirstName : $"{FirstName} {LastName}".Trim();
