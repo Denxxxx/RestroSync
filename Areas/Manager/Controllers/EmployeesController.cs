@@ -28,15 +28,12 @@ public class EmployeesController : Controller
     private readonly AppDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly TenantService _tenant;
-    private readonly AccountMailer _mailer;
 
-    public EmployeesController(AppDbContext db, UserManager<ApplicationUser> userManager, TenantService tenant,
-        AccountMailer mailer)
+    public EmployeesController(AppDbContext db, UserManager<ApplicationUser> userManager, TenantService tenant)
     {
         _db = db;
         _userManager = userManager;
         _tenant = tenant;
-        _mailer = mailer;
     }
 
     public async Task<IActionResult> Index()
@@ -151,13 +148,13 @@ public class EmployeesController : Controller
         var newAccount = user is null;
         if (user is null)
         {
-            // Verification switches ON with the email provider: while it has no key, requiring a
-            // link nobody can send would lock the new employee out (see MembersController.Add).
+            // Added by a manager who knows this person, so the account is ready to sign in right
+            // away — an emailed confirmation here only locked new employees out.
             user = new ApplicationUser
             {
                 UserName = email,
                 Email = email,
-                EmailConfirmed = !_mailer.IsConfigured,
+                EmailConfirmed = true,
                 FirstName = firstName,
                 LastName = lastName,
                 IsActive = true
@@ -186,18 +183,9 @@ public class EmployeesController : Controller
         });
         await _db.SaveChangesAsync();
 
-        // A brand-new account must confirm its address before it can sign in; an EXISTING account
-        // reused here keeps whatever verification state it already had.
-        var mailed = newAccount
-                     && !user.EmailConfirmed
-                     && await _mailer.SendVerificationAsync(user, PublicUrl.BaseUrl(Request));
-
-        TempData[newAccount && !mailed && !user.EmailConfirmed ? "ErrorMessage" : "SuccessMessage"] =
-            newAccount && !user.EmailConfirmed
-                ? mailed
-                    ? $"{user.FullName} was added to \"{restaurant.RestaurantName}\" as {role}. We emailed {email} a link to confirm the address — they must click it before they can sign in."
-                    : $"{user.FullName} was added to \"{restaurant.RestaurantName}\" as {role}, but the confirmation email to {email} could not be sent (see the log) — they cannot sign in until it is."
-                : $"{user.FullName} was added to \"{restaurant.RestaurantName}\" as {role}.";
+        TempData["SuccessMessage"] =
+            $"{user.FullName} was added to \"{restaurant.RestaurantName}\" as {role}."
+            + (newAccount ? " They can sign in with their email and the password you set." : "");
         return RedirectToAction(nameof(Index));
     }
 
